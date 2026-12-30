@@ -1,0 +1,2 @@
+{ "name": "lance-a-lance", "version": "1.0.0", "private": true, "license": "GPL-3.0-or-later", "scripts": { "build": "node build.js" },
+  "dependencies": { "@lichess-org/chessground": "10.1.1", "chess.js": "1.4.0", "stockfish": "19.0.2" } }
