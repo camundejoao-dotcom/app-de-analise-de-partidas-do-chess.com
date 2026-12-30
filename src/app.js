@@ -130,7 +130,9 @@ function shell(body) {
   const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
 }
 const foot = () => `<footer class="band soft"><p>Grátis e sem cadastro. A análise roda no seu aparelho. Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p></footer>`;
-const wdlBar = (a, s) => { const p = k => a.n ? a[k] / a.n * 100 : 0; return `<div class="wdl ${s ? 's' : ''}" role="img" aria-label="${a.w} vitórias, ${a.d} empates, ${a.l} derrotas">${[['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']].map(([k, c, x, y]) => a[k] ? `<span class="${c}" style="width:${p(k)}%">${s ? '' : p(k) > 22 ? plural(a[k], x, y) : a[k]}</span>` : '').join('')}</div>`; };
+const WDL = [['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']];
+// Os números ficam fora da barra: dentro dela, uma faixa estreita cortaria o texto.
+const wdlBar = (a, s) => `<div><div class="wdl ${s ? 's' : ''}" role="img" aria-label="${WDL.map(([k, , x, y]) => plural(a[k], x, y)).join(', ')}">${WDL.map(([k, c]) => a[k] ? `<span class="${c}" style="flex:${a[k]} 0 0"></span>` : '').join('')}</div>${s ? '' : `<div class="wdlt" aria-hidden="true">${WDL.map(([k, c, x, y]) => a[k] ? `<span><i class="${c}"></i>${plural(a[k], x, y)}</span>` : '').join('')}</div>`}</div>`;
 const bars = (a, max = Math.max(...a.map(x => x[1]), 1e-9), f = x => x) => `<div class="bars">${a.map(([t, v, sub, hot]) => `<div class="bar ${hot ? 'hot' : ''}"><span>${t}</span><b>${f(v)}${sub ? ` <span class="soft" style="font-weight:400">${sub}</span>` : ''}</b><div class="tr"><i style="width:${v / max * 100}%"></i></div></div>`).join('')}</div>`;
 
 function home() {
