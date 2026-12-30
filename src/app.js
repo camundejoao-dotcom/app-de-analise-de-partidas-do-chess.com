@@ -129,7 +129,7 @@ function shell(body) {
   app.innerHTML = `<header class="top"><a class="brand" href="#resumo">${ic('wn')}Lance a Lance</a><nav aria-label="Seções">${NAV.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><button class="who" data-home>${S.demo ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></header><main>${body}</main>${foot()}`;
   const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
 }
-const foot = () => `<footer class="band soft"><p>Grátis e sem cadastro. A análise roda no seu aparelho. Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p></footer>`;
+const foot = () => `<footer class="band soft"><p>Grátis e sem cadastro. A análise roda no seu aparelho. Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p><p>Versão ${VERSION}</p></footer>`;
 const WDL = [['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']];
 // Os números ficam fora da barra: dentro dela, uma faixa estreita cortaria o texto.
 const wdlBar = (a, s) => `<div><div class="wdl ${s ? 's' : ''}" role="img" aria-label="${WDL.map(([k, , x, y]) => plural(a[k], x, y)).join(', ')}">${WDL.map(([k, c]) => a[k] ? `<span class="${c}" style="flex:${a[k]} 0 0"></span>` : '').join('')}</div>${s ? '' : `<div class="wdlt" aria-hidden="true">${WDL.map(([k, c, x, y]) => a[k] ? `<span><i class="${c}"></i>${plural(a[k], x, y)}</span>` : '').join('')}</div>`}</div>`;
@@ -342,6 +342,13 @@ function route(keep) {
 }
 addEventListener('hashchange', () => route());
 document.addEventListener('click', e => { const q = s => e.target.closest(s); let x; if (q('[data-home]')) location.hash = 'inicio'; if (q('[data-again]')) { const u = S.user; location.hash = 'inicio'; setTimeout(() => loadUser(u), 50); } if (x = q('[data-an]')) analyse(+x.dataset.an); if (x = q('[data-cls]')) { S.cls = x.dataset.cls; compute(); renderReport(); } if (x = q('[data-per]')) { S.per = x.dataset.per; compute(); renderReport(); } if (x = q('[data-rc]')) { rcls = x.dataset.rc; ratingChart(); } });
+// Chamado pelo app Android quando uma versão nova já foi baixada (ou quando só um APK novo resolve).
+window.lalUpdate = (nome, nota, link) => {
+  $('.upd')?.remove(); const e = document.createElement('div'); e.className = 'upd'; e.setAttribute('role', 'status');
+  e.innerHTML = `<p><b>${link ? 'Há um aplicativo novo para baixar' : 'O app foi atualizado'}</b><br>${h(nota || 'Versão ' + nome)}${link ? '' : ' Reinicie para usar.'}</p><div class="row">${link ? `<a class="btn" style="text-decoration:none" href="${h(link)}">Baixar</a>` : '<button class="btn" id="updgo">Reiniciar agora</button>'}<button class="btn o" id="updno">Depois</button></div>`;
+  document.body.append(e); $('#updno').onclick = () => e.remove(); if (!link) $('#updgo').onclick = () => location.reload();
+};
 route();
 if (store.get('user') && location.hash && location.hash !== '#inicio') loadUser(store.get('user'));
+window.lalOk = true; // o app Android só mantém uma atualização que chega até aqui
 }

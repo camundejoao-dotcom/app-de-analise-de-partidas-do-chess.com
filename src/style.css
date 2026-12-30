@@ -61,3 +61,4 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0}
 .rules{margin:0;padding-left:22px;display:grid;gap:10px;max-width:66ch}
 footer{padding-block:28px;font-size:14px;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.upd{position:fixed;z-index:50;left:12px;right:12px;bottom:12px;max-width:520px;margin-inline:auto;background:var(--butter);color:var(--onb);border-radius:14px;padding:16px 18px;display:grid;gap:12px;box-shadow:0 10px 34px rgb(0 0 0/.4)}

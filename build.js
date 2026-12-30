@@ -5,7 +5,7 @@ const names = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king
 const pieces = [...r(nm + '@lichess-org/chessground/assets/chessground.cburnett.css').matchAll(/piece\.(\w+)\.(white|black) \{\s*background-image: (url\([^)]*\))/g)].map(m => `.p-${m[2][0]}${names[m[1]]}{background-image:${m[3]}!important}`).join('');
 if (pieces.split('!important').length !== 13) throw Error('faltam peças');
 const parts = { STYLE: pieces + r('src/style.css'), SFJS: esc(r(nm + 'stockfish/bin/stockfish-19-lite-single.js')), SFWASM: fs.readFileSync(nm + 'stockfish/bin/stockfish-19-lite-single.wasm').toString('base64'),
-  DEMO: esc(r('src/demo.json')), CHESS: '(function(){var exports={},module={exports};' + esc(r(nm + 'chess.js/dist/cjs/chess.js').replace(/\/\/# sourceMappingURL.*/, '')) + '\n;window.Chess=exports.Chess||module.exports.Chess})()', CORE: esc(r('src/core.js')), APP: esc(r('src/app.js')) };
+  VERSION: require('./package.json').version.replace(/\.0$/, ''), DEMO: esc(r('src/demo.json')), CHESS: '(function(){var exports={},module={exports};' + esc(r(nm + 'chess.js/dist/cjs/chess.js').replace(/\/\/# sourceMappingURL.*/, '')) + '\n;window.Chess=exports.Chess||module.exports.Chess})()', CORE: esc(r('src/core.js')), APP: esc(r('src/app.js')) };
 fs.mkdirSync('dist', { recursive: true });
-fs.writeFileSync('dist/index.html', r('src/index.html').replace(/\/\*(STYLE|SFJS|SFWASM|DEMO|CHESS|CORE|APP)\*\//g, (_, k) => parts[k]));
+fs.writeFileSync('dist/index.html', r('src/index.html').replace(/\/\*(STYLE|SFJS|SFWASM|DEMO|CHESS|CORE|APP|VERSION)\*\//g, (_, k) => parts[k]));
 console.log('dist/index.html', (fs.statSync('dist/index.html').size / 1e6).toFixed(1) + ' MB');

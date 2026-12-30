@@ -3,11 +3,18 @@ package br.lancealance.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.security.cert.CertificateFactory;
+import java.util.Collections;
 
 /** Mostra o app, que vem dentro do APK, em um WebView. */
 public class Main extends Activity {
@@ -15,9 +22,18 @@ public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
     WebView web;
     ValueCallback<Uri[]> pick;
+    Updater up;
+    long checked;
+    boolean checking, usingUpdate;
+    String notice;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try {
+            PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+            up = new Updater(new File(getFilesDir(), "atualizacao"), p.versionCode,
+                CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(p.signatures[0].toByteArray())).getPublicKey());
+        } catch (Exception e) { up = null; }
         web = new WebView(this);
         web.setBackgroundColor(0xff0c5257);
         WebSettings s = web.getSettings();
@@ -29,7 +45,10 @@ public class Main extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!HOST.equals(r.getUrl().getHost())) return null;
                 if ("/index.html".equals(r.getUrl().getPath())) try {
-                    return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                    File f = up == null ? null : up.current();
+                    usingUpdate = f != null;
+                    InputStream in = f != null ? new FileInputStream(f) : getAssets().open("index.html");
+                    return new WebResourceResponse("text/html", "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), in);
                 } catch (IOException e) { /* cai no vazio abaixo */ }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
@@ -37,6 +56,14 @@ public class Main extends Activity {
                 if (HOST.equals(r.getUrl().getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { }
                 return true;
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript("!!window.lalOk", new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String ok) {
+                        if ("true".equals(ok)) tell();
+                        else if (usingUpdate && up != null) { up.discard(); web.loadUrl(HOME); } // atualização com defeito: volta à versão do APK
+                    }
+                });
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
         });
@@ -53,6 +80,27 @@ public class Main extends Activity {
         setContentView(web);
         if (b == null || web.restoreState(b) == null) web.loadUrl(HOME);
     }
+    /** Procura versão nova ao abrir o app, no máximo uma vez por hora. */
+    @Override protected void onResume() {
+        super.onResume();
+        long now = System.currentTimeMillis();
+        if (up == null || checking || now - checked < 3600000L) return;
+        checking = true;
+        new Thread() { @Override public void run() {
+            String[] r = null; boolean ok = false;
+            try { r = up.check(Updater.BASE); ok = true; } catch (Exception e) { /* sem internet: tenta na próxima vez */ }
+            final String[] res = r; final boolean done = ok;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                checking = false;
+                if (done) checked = System.currentTimeMillis();
+                if (res == null || isDestroyed()) return;
+                notice = "window.lalUpdate&&lalUpdate(" + js(res[0]) + "," + js(res[1]) + "," + js(res[2]) + ")";
+                web.evaluateJavascript("!!window.lalOk", new ValueCallback<String>() { @Override public void onReceiveValue(String v) { if ("true".equals(v)) tell(); } });
+            } });
+        } }.start();
+    }
+    void tell() { if (notice != null) { web.evaluateJavascript(notice, null); notice = null; } }
+    static String js(String s) { return s == null ? "null" : org.json.JSONObject.quote(s); }
     @Override protected void onActivityResult(int code, int result, Intent d) {
         if (code != 1 || pick == null) return;
         Uri[] u = null;
