@@ -8,3 +8,11 @@ Relatório e treino de xadrez a partir das partidas públicas do Chess.com. Roda
 - `android/build.sh`: gera o APK em `dist/`. As ferramentas e variáveis necessárias estão no início do script. A chave de assinatura nunca vai para o repositório.
 - `android/pacote.sh`: prepara a atualização assinada da branch `download`, que o app instalado baixa sozinho.
 - Licença: GPL-3.0 (por causa do Stockfish e das peças). Se publicar o app, ofereça também o código-fonte.
+
+## Jogar online
+
+A pasta `servidor/` tem o servidor de contas, amigos, desafios, partidas e chat (Cloudflare Workers com um Durable Object). O endereço dele vai em `"servidor"` no `package.json`; vazio, a aba Jogar não aparece.
+
+[![Publicar na Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/camundejoao-dotcom/app-de-analise-de-partidas-do-chess.com/tree/main/servidor)
+
+Para testar no computador: `cd servidor && npm install && npm run dev` e, em outro terminal, `npm test`.

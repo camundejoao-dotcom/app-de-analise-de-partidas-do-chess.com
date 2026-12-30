@@ -7,3 +7,6 @@ dist/
 *.keystore
 *.apk
 *.idsig
+
+.wrangler
+.dev.vars

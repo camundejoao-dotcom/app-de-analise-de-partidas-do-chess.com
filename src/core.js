@@ -212,11 +212,11 @@ function diagnose(st, an) {
       if (q >= .25) add('converter', 0, 45 + q * 60, 'Você ganha a posição, mas não a partida', `Em ${an.ahead} partidas você ficou muito na frente. Deixou escapar ${an.thrown}.`, 'Quando estiver ganhando, troque peças (não peões), proteja o rei e não tenha pressa.', 'finais');
       else add('converter', 1, 55, 'Quando fica na frente, você ganha', `Venceu ${an.ahead - an.thrown} das ${an.ahead} partidas em que abriu grande vantagem.`); }
     if (an.behind >= 5 && an.saved / an.behind >= .25) add('virada', 1, 48, 'Você não desiste fácil', `Salvou ${an.saved} de ${an.behind} partidas que estavam quase perdidas.`);
-    if (an.timedBad >= 8 && an.fastBad / an.timedBad >= .35) add('pressa', 0, 45 + an.fastBad / an.timedBad * 40, 'Você erra por pressa', `${pct(an.fastBad / an.timedBad)} dos seus erros graves saíram em 4 segundos ou menos.`, 'Nos momentos com captura ou xeque, conte até cinco antes de jogar. Prefira partidas de 10 minutos ou mais.', 'erros');
+    if (an.timedBad >= 8 && an.fastBad / an.timedBad >= .35) add('pressa', 0, 45 + an.fastBad / an.timedBad * 40, 'Você erra por pressa', `${pct(an.fastBad / an.timedBad)} dos seus erros graves saíram em 4 segundos ou menos.`, 'Nos momentos com captura ou xeque, conte até cinco antes de jogar. Prefira partidas de 10 minutos ou mais.', 'relogio');
   }
   const lh = Object.fromEntries(st.lossHow), L = st.lost;
   if (L >= 10) {
-    const q = (lh.tempo || 0) / L; if (q >= .2) add('tempo', 0, 40 + q * 70, 'O relógio derruba você', `${pct(q)} das suas derrotas foram no tempo.`, 'Jogue partidas com acréscimo por lance (como 10 minutos + 5 segundos) e não gaste muito na abertura.', 'abertura');
+    const q = (lh.tempo || 0) / L; if (q >= .2) add('tempo', 0, 40 + q * 70, 'O relógio derruba você', `${pct(q)} das suas derrotas foram no tempo.`, 'Jogue partidas com acréscimo por lance (como 10 minutos + 5 segundos) e não gaste muito na abertura.', 'relogio');
     else if (q <= .06) add('tempo', 1, 42, 'Você controla o relógio', `Só ${pct(q)} das derrotas foram no tempo.`);
     const m = (lh.mate || 0) / L; if (m >= .4) add('rei', 0, 35 + m * 45, 'Seu rei fica exposto', `${pct(m)} das suas derrotas terminaram em xeque-mate.`, 'Faça o roque nos primeiros 10 lances e evite avançar os peões à frente do rei.', 'abertura');
     const k = st.quick / L; if (k >= .25) add('curta', 0, 35 + k * 60, 'Muitas derrotas começam cedo', `${pct(k)} das derrotas acabaram em menos de 20 lances.`, 'Desenvolva uma peça por lance, sem mover a mesma duas vezes, e faça o roque logo.', 'abertura');

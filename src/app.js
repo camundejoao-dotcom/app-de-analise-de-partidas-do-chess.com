@@ -3,6 +3,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const app = $('#app'), cap = s => s[0].toUpperCase() + s.slice(1), ic = (p, c = '') => `<i class="p-${p} ${c}" aria-hidden="true"></i>`;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lal-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lal-' + k, JSON.stringify(v)); } catch {} } };
+// Endereço do servidor de partidas; quando o próprio servidor entrega a página, é ele mesmo.
+const SRV = SERVIDOR || (/\.workers\.dev$/.test(location.hostname) ? location.origin : ''), COD = (location.pathname.match(/^\/j\/([a-z0-9]{6})$/i) || [])[1];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const CLS = { rapid: 'Rápidas', blitz: 'Blitz', bullet: 'Bullet', daily: 'Diárias' };
 
@@ -37,7 +39,7 @@ async function begin(user, json, demo, part) {
   S.an = new Map();
   if (demo) for (const [k, v] of Object.entries(demo.an)) S.an.set(k, v);
   else { store.set('user', user); await Promise.all(S.all.slice(-400).map(async g => { const a = await idb('an', 'readonly', o => o.get(g.id)); if (a) S.an.set(g.id, a); })); }
-  compute(); if (location.hash === '#resumo') route(); else location.hash = 'resumo';
+  compute(); if (S.view === 'inicio') { if (['', '#inicio', '#'].includes(location.hash)) location.hash = 'resumo'; else route(); }
   if (!demo && S.an.size < 15) analyse(20);
 }
 
@@ -99,7 +101,7 @@ class Board {
     el.addEventListener('pointerdown', e => { const b = e.target.closest('.sq'); if (!b || !this.live) return; const s = b.dataset.s; down = { s, x: e.clientX, y: e.clientY, was: this.sel, el: null }; if (this.o.onSquare) return;
       if (this.sel && this.can(this.sel, s)) return; if (this.mine(s)) { this.sel = s; this.draw(); down.el = $(`[data-s=${s}] i`, el); } });
     const mv = e => { if (!down || !down.el) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (down.mv || Math.hypot(dx, dy) > 6) { down.mv = 1; down.el.classList.add('drag'); down.el.parentNode.style.zIndex = 8; down.el.style.transform = `translate(${dx}px,${dy}px) scale(1.15)`; } };
-    const up = e => { if (!down) return; const d = down; down = null; if (d.mv) { d.el.style.transform = ''; const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq'); if (t && el.contains(t) && this.can(d.s, t.dataset.s)) this.go(d.s, t.dataset.s); else this.draw(); } else this.tap(d.s, d.was); };
+    const up = e => { if (!down) return; const d = down; down = null; if (d.mv) { d.el.style.transform = ''; const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq'); if (t && el.contains(t) && this.can(d.s, t.dataset.s)) { this.solto = t.dataset.s; this.go(d.s, t.dataset.s); } else this.draw(); } else this.tap(d.s, d.was); };
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (down) { down = null; this.sel = null; this.draw(); } });
     el.addEventListener('click', e => { if (e.detail === 0) { const b = e.target.closest('.sq'); if (b && this.live) this.tap(b.dataset.s, this.sel); } });
     this.set({});
@@ -108,28 +110,45 @@ class Board {
   set(o) { Object.assign(this.o, o); this.ch = new Chess(this.o.fen, { skipValidation: true }); this.sel = null; this.lm = this.o.onMove ? this.ch.moves({ verbose: true }) : []; this.draw(); }
   mine(s) { return this.lm.some(m => m.from === s); } can(a, b) { return this.lm.some(m => m.from === a && m.to === b); }
   tap(s, was) { if (this.o.onSquare) return this.o.onSquare(s); if (was && this.can(was, s)) return this.go(was, s); this.sel = this.mine(s) && was !== s ? s : null; this.draw(); }
-  go(a, b) { this.sel = null; const f = this.o.onMove, m = this.lm.find(m => m.from === a && m.to === b); f(this.lm.find(x => x.from === a && x.to === b && x.promotion === 'q') || m); }
+  // Desliza as peças que mudaram de casa, some com a capturada e toca o som do lance.
+  anima(F, R) {
+    const now = {}, was = this.was, key = F, solto = this.solto; for (const r of this.ch.board()) for (const p of r) if (p) now[p.square] = p.color + p.type; this.was = now; this.solto = null;
+    if (!was || this.wasF !== key) return void (this.wasF = key); const came = Object.keys(now).filter(s => now[s] !== was[s]), gone = Object.keys(was).filter(s => now[s] !== was[s]); if (!came.length || came.length > 2 || gone.length > 4) return;
+    const L = this.o.last, cap = Object.keys(was).length > Object.keys(now).length; if (!this.o.mudo) som(cap ? 'captura' : 'lance'); if (!this.o.mudo && this.ch.inCheck()) som('xeque'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const w = this.el.clientWidth / 8; if (!w) return; const xy = s => [F.indexOf(s[0]) * w, R.indexOf(s[1]) * w];
+    for (const s of came) {
+      const from = L && L[1] === s && was[L[0]] ? L[0] : gone.find(g => was[g] === now[s]), i = $(`[data-s=${s}] i`, this.el); if (!i) continue;
+      if (was[s] && was[s] !== now[s]) { const g = document.createElement('i'); g.className = 'p-' + was[s]; i.before(g); g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4) rotate(18deg)' }], { duration: 230, easing: 'ease-in' }).onfinish = () => g.remove(); }
+      if (solto === s) i.animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 120, easing: 'ease-out' });
+      else if (from) { const [a, b] = xy(from), [c, d] = xy(s), sq = i.parentNode; sq.style.zIndex = 6; i.animate([{ transform: `translate(${a - c}px,${b - d}px)` }, { transform: 'none' }], { duration: Math.min(260, 130 + Math.hypot(a - c, b - d) / w * 26), easing: 'cubic-bezier(.22,.8,.3,1)' }).onfinish = () => sq.style.zIndex = ''; }
+    }
+  }
+  promove(a, b, l) {
+    const d = document.createElement('div'); d.className = 'promo'; d.innerHTML = `<div role="dialog" aria-label="Escolha a peça">${['q', 'n', 'r', 'b'].map(t => `<button type="button" data-pr="${t}" aria-label="${PIECE[t]}">${ic(this.ch.turn() + t)}</button>`).join('')}</div>`;
+    d.onpointerdown = e => e.stopPropagation(); d.onclick = e => { e.stopPropagation(); const t = e.target.closest('[data-pr]'); d.remove(); if (t) { const m = l.find(x => x.promotion === t.dataset.pr); if (m && this.o.onMove) this.o.onMove(m); } else this.draw(); }; this.el.append(d);
+  }
+  go(a, b) { this.sel = null; const f = this.o.onMove, m = this.lm.find(m => m.from === a && m.to === b), l = this.lm.filter(m => m.from === a && m.to === b); if (l.length > 1 && this.o.promo) { this.draw(); return this.promove(a, b, l); } f(this.lm.find(x => x.from === a && x.to === b && x.promotion === 'q') || m); }
   draw() {
     const { flip, marks, arrows, last } = this.o, F = flip ? 'hgfedcba' : 'abcdefgh', R = flip ? '12345678' : '87654321', live = this.live, act = document.activeElement?.dataset?.s && this.el.contains(document.activeElement) ? document.activeElement.dataset.s : null;
-    this.el.classList.toggle('still', !live); let x = '';
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const s = F[f] + R[r], p = this.ch.get(s), c = ['sq', (r + f) % 2 ? 'd' : '']; if (marks[s]) c.push(marks[s]); else if (s === this.sel) c.push('sel'); else if (last && last.includes(s)) c.push('last'); if (this.sel && this.can(this.sel, s)) c.push('can', p ? 'has' : '');
+    this.el.classList.toggle('still', !live); let x = '', chk = false; try { chk = this.ch.inCheck(); } catch {}
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const s = F[f] + R[r], p = this.ch.get(s), c = ['sq', (r + f) % 2 ? 'd' : '']; if (marks[s]) c.push(marks[s]); else if (chk && p && p.type === 'k' && p.color === this.ch.turn()) c.push('chk'); else if (s === this.sel) c.push('sel'); else if (last && last.includes(s)) c.push('last'); if (this.sel && this.can(this.sel, s)) c.push('can', p ? 'has' : '');
       const name = (p ? PIECE[p.type] + (p.color === 'w' ? ' branco' : ' preto') + ' em ' : '') + s;
       x += `<${live ? 'button type="button"' : 'div'} class="${c.join(' ')}" data-s="${s}" ${live ? `aria-label="${this.o.blind ? 'casa' : name}"` : ''}>${p ? ic(p.color + p.type) : ''}${this.o.nocoord ? '' : (r === 7 ? `<b class="f">${F[f]}</b>` : '') + (f === 0 ? `<b class="r">${R[r]}</b>` : '')}</${live ? 'button' : 'div'}>`; }
     const xy = s => [F.indexOf(s[0]) + .5, R.indexOf(s[1]) + .5];
     x += '<svg viewBox="0 0 8 8" aria-hidden="true">' + arrows.map(([u, col]) => { const [a, b] = xy(u.slice(0, 2)), [c, d] = xy(u.slice(2, 4)), L = Math.hypot(c - a, d - b) || 1, ux = (c - a) / L, uy = (d - b) / L, ex = c - ux * .42, ey = d - uy * .42; return `<g fill="${col}" stroke="${col}" opacity=".88"><path d="M${a + ux * .25} ${b + uy * .25}L${ex} ${ey}" stroke-width=".17"/><path stroke="none" d="M${c - ux * .08} ${d - uy * .08}L${ex - uy * .25} ${ey + ux * .25}L${ex + uy * .25} ${ey - ux * .25}Z"/></g>`; }).join('') + '</svg>';
-    this.el.innerHTML = x; if (act) $(`[data-s=${act}]`, this.el)?.focus();
+    this.el.innerHTML = x; this.anima(F, R); if (act) $(`[data-s=${act}]`, this.el)?.focus();
   }
 }
 const RED = '#c9301a', GRN = '#0a7a56';
 
 // ---------- telas ----------
-const NAV = [['resumo', 'Resumo'], ['aberturas', 'Aberturas'], ['erros', 'Erros'], ['partidas', 'Partidas'], ['treino', 'Treino'], ['plano', 'Plano']];
+const NAV = [['resumo', 'Resumo'], ...(SRV ? [['jogar', 'Jogar']] : []), ['aberturas', 'Aberturas'], ['erros', 'Erros'], ['partidas', 'Partidas'], ['treino', 'Treino'], ['plano', 'Plano']];
 let cleanup = null;
 function shell(body) {
-  app.innerHTML = `<header class="top"><a class="brand" href="#resumo">${ic('wn')}Lance a Lance</a><nav aria-label="Seções">${NAV.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><button class="who" data-home>${S.demo ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></header><main>${body}</main>${foot()}`;
+  app.innerHTML = `<header class="top"><a class="brand" href="#resumo">${ic('wn')}Lance a Lance</a><nav aria-label="Seções">${NAV.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><button class="who" data-home>${S.demo || !S.user ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></header><main>${body}</main>${foot()}`;
   const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
 }
-const foot = () => `<footer class="band soft"><p>Grátis e sem cadastro. A análise roda no seu aparelho. Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p><p>Versão ${VERSION}</p></footer>`;
+const foot = () => `<footer class="band soft"><p>Grátis. A análise roda no seu aparelho.${SRV ? ' A conta serve só para jogar online.' : ''} Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p><p>Versão ${VERSION}</p></footer>`;
 const WDL = [['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']];
 // Os números ficam fora da barra: dentro dela, uma faixa estreita cortaria o texto.
 const wdlBar = (a, s) => `<div><div class="wdl ${s ? 's' : ''}" role="img" aria-label="${WDL.map(([k, , x, y]) => plural(a[k], x, y)).join(', ')}">${WDL.map(([k, c]) => a[k] ? `<span class="${c}" style="flex:${a[k]} 0 0"></span>` : '').join('')}</div>${s ? '' : `<div class="wdlt" aria-hidden="true">${WDL.map(([k, c, x, y]) => a[k] ? `<span><i class="${c}"></i>${plural(a[k], x, y)}</span>` : '').join('')}</div>`}</div>`;
@@ -140,7 +159,7 @@ function home() {
   app.innerHTML = `<main><section class="band teal"><div class="hero"><div class="stackv" style="gap:20px"><span class="brand">${ic('wn')}Lance a Lance</span><h1>Veja por que você perde no xadrez e o que treinar primeiro</h1>
   <p>Digite seu nome de usuário do Chess.com. Eu leio todas as suas partidas e explico, sem termos difíceis, o que está custando vitórias.</p>
   <form id="f"><div class="ask"><input id="u" value="${h(last)}" placeholder="Seu nome no Chess.com" aria-label="Nome de usuário do Chess.com" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"><button class="btn y">Analisar</button></div></form><div id="msg" class="stackv" style="gap:8px;max-width:500px"></div>
-  <div class="row"><button class="btn o" id="ex">Ver um relatório de exemplo</button></div>
+  <div class="row"><button class="btn o" id="ex">Ver um relatório de exemplo</button>${SRV ? '<a class="btn o" style="text-decoration:none" href="#jogar">Jogar com amigos</a>' : ''}</div>
   <details id="imp"><summary>Prefere enviar um arquivo?</summary><div class="stackv"><p>No Chess.com, abra seu histórico de partidas, marque as que quiser e baixe em PGN. Escreva seu nome acima e escolha o arquivo.</p><label class="row"><input type="file" id="file" accept=".pgn,.txt" multiple></label></div></details></div>
   <div><div id="hb" style="margin-inline:auto"></div><p class="caption" id="hc" aria-live="polite"></p></div></div></section>
   <section class="band"><div class="three">${[['Um diagnóstico', 'Seus pontos fortes e fracos em ordem de importância, cada um com o número que o comprova.'], ['Seus erros no tabuleiro', 'O que você jogou, como o adversário podia punir e qual lance era melhor.'], ['Treino com as suas posições', 'Os exercícios saem das partidas que você jogou e voltam até você acertar.']].map(([a, b]) => `<div class="stackv" style="gap:6px"><h3>${a}</h3><p class="soft">${b}</p></div>`).join('')}</div></section></main>${foot()}`;
@@ -155,7 +174,7 @@ function filters() {
   const c = Object.keys(CLS).filter(k => S.all.some(g => g.cls === k)); const chip = (g, v, t) => `<button class="chip" data-${g}="${v}" aria-pressed="${S[g] === v}">${t}</button>`;
   return `<div class="row" style="gap:12px 28px">${c.length > 1 ? `<div class="chips" role="group" aria-label="Ritmo">${chip('cls', 'all', 'Todas')}${c.map(k => chip('cls', k, CLS[k])).join('')}</div>` : ''}<div class="chips" role="group" aria-label="Período">${chip('per', 'all', 'Todo o histórico')}${chip('per', 'y', '1 ano')}${chip('per', 'q', '3 meses')}</div></div>`;
 }
-const GO = { solta: 'Treinar peças soltas', erros: 'Treinar com meus erros', finais: 'Treinar finais', abertura: 'Treinar aberturas' };
+const GO = { relogio: 'Treinar contra o relógio', solta: 'Treinar peças soltas', erros: 'Treinar com meus erros', finais: 'Treinar finais', abertura: 'Treinar aberturas' };
 function renderReport() {
   const bad = dg.filter(x => !x.good).slice(0, 5), good = dg.filter(x => x.good).slice(0, 5), y = scrollY, li = x => `<li><h3>${h(x.t)}</h3><p>${h(x.d)}</p>${x.how ? `<p class="soft">${h(x.how)}</p><a class="txt" href="#treino-${x.go}">${GO[x.go]}</a>` : ''}</li>`;
   const g = st.all, P = ['Madrugada', 'Manhã', 'Tarde', 'Noite'], hot = st.lossHow[0] && Math.max(...st.lossHow.map(x => x[1]));
@@ -226,14 +245,14 @@ function errors() {
   $('#pv').onclick = () => { cur--; show = 'you'; draw(); }; $('#nx').onclick = () => { cur++; show = 'you'; draw(); }; draw();
 }
 
-let openGame = null;
+let openGame = null, avulsa = null; // avulsa: partida jogada aqui, fora do histórico do Chess.com
 function gamesView() {
-  const l = games.filter(g => S.an.has(g.id)).reverse(); if (!l.length) { shell(none('Suas partidas, lance a lance')); return paintRun(); }
+  const so = avulsa, an = so ? so.an : S.an, l = so ? [so.g] : games.filter(g => S.an.has(g.id)).reverse(); avulsa = null; if (!l.length) { shell(none('Suas partidas, lance a lance')); return paintRun(); }
   let g = openGame && byId.get(openGame[0]) || l[0], ply = openGame ? openGame[1] : 0; openGame = null;
   shell(`<section class="band"><div class="stackv" style="margin-bottom:24px"><h1>Suas partidas, lance a lance</h1><p class="soft">Escolha uma partida. Os lances em vermelho foram os que mais custaram.</p></div>
-  <div class="play"><div class="stackv"><div id="b"></div><svg class="chart" id="ev" style="height:110px;cursor:pointer" role="img" aria-label="Sua chance de vencer durante a partida"></svg><p class="soft"><small>Sua chance de vencer. Clique no gráfico para ir ao momento.</small></p><div class="row"><button class="btn o" id="pv">Anterior</button><button class="btn" id="nx">Próximo</button><button class="btn o" id="ne">Próximo erro</button></div></div><div class="stackv"><div id="d" class="note" aria-live="polite"></div><div class="moves" id="mv"></div><div class="list scrolly" id="gl">${l.slice(0, 200).map(x => `<button class="li" data-g="${h(x.id)}"><span><b>${h(x.opp)}</b> <span class="soft">${x.op || ''}</span></span><span class="res r${x.res === .5 ? 5 : x.res}">${x.res === 1 ? 'Vitória' : x.res ? 'Empate' : 'Derrota'}</span><span class="soft"><small>${h(x.open)}, de ${x.me === 'w' ? 'brancas' : 'pretas'}</small></span><span class="soft"><small>precisão ${Math.round(S.an.get(x.id).acc)}</small></span></button>`).join('')}</div></div></div></section>`);
+  <div class="play"><div class="stackv"><div id="b"></div><svg class="chart" id="ev" style="height:110px;cursor:pointer" role="img" aria-label="Sua chance de vencer durante a partida"></svg><p class="soft"><small>Sua chance de vencer. Clique no gráfico para ir ao momento.</small></p><div class="row"><button class="btn o" id="pv">Anterior</button><button class="btn" id="nx">Próximo</button><button class="btn o" id="ne">Próximo erro</button></div></div><div class="stackv"><div id="d" class="note" aria-live="polite"></div><div class="moves" id="mv"></div><div class="list scrolly" id="gl">${l.slice(0, 200).map(x => `<button class="li" data-g="${h(x.id)}"><span><b>${h(x.opp)}</b> <span class="soft">${x.op || ''}</span></span><span class="res r${x.res === .5 ? 5 : x.res}">${x.res === 1 ? 'Vitória' : x.res ? 'Empate' : 'Derrota'}</span><span class="soft"><small>${h(x.open)}, de ${x.me === 'w' ? 'brancas' : 'pretas'}</small></span><span class="soft"><small>precisão ${Math.round(an.get(x.id).acc)}</small></span></button>`).join('')}</div></div></div></section>`);
   const bd = new Board($('#b')); let a, fens, lasts, mk;
-  const load = () => { a = S.an.get(g.id); const c = new Chess(); fens = [c.fen()]; lasts = [null]; for (const s of a.san) { const m = c.move(s); fens.push(c.fen()); lasts.push([m.from, m.to]); } mk = new Map(a.mist.map(x => [x.ply, x]));
+  const load = () => { a = an.get(g.id); const c = new Chess(); fens = [c.fen()]; lasts = [null]; for (const s of a.san) { const m = c.move(s); fens.push(c.fen()); lasts.push([m.from, m.to]); } mk = new Map(a.mist.map(x => [x.ply, x]));
     $('#mv').innerHTML = a.san.map((s, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button data-p="${i + 1}" class="${mk.has(i) ? 'm2' : ''}">${h(s)}</button>`).join(''); $$('[data-g]').forEach(b => b.setAttribute('aria-current', b.dataset.g === g.id)); draw(); };
   const draw = () => { const x = mk.get(ply), pr = mk.get(ply - 1); bd.set({ fen: fens[ply], last: lasts[ply], flip: g.me === 'b', arrows: x ? [[x.bu, GRN], [x.pu, RED]] : pr && pr.ru ? [[pr.ru, RED]] : [] });
     $('#d').innerHTML = x ? `<b>${THEMES[x.theme][0]}: sua vez de jogar</b><p>Você vai jogar ${h(say(x.p))} (vermelho). Era melhor ${h(say(x.b))} (verde).</p>` : pr ? `<p>${h(explain(pr))}</p>` : `<b>${ply ? `Lance ${Math.ceil(ply / 2)}, das ${ply % 2 ? 'brancas' : 'pretas'}` : 'Início da partida'}</b><p>Sua chance de vencer: ${a.W[ply]}%.</p>`;
@@ -241,7 +260,7 @@ function gamesView() {
   const svg = $('#ev'), ev = () => { const w = svg.clientWidth, H = 110, n = a.W.length - 1; if (!w) return; const X = i => i / n * w, Y = v => 4 + (H - 8) * (1 - v / 100), p = a.W.map((v, i) => `L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
     svg.innerHTML = `<rect width="${w}" height="${H}" rx="6" fill="var(--panel)"/><path d="M0 ${H}${p}L${w} ${H}Z" fill="var(--sqD)"/><path d="M0 ${H / 2}H${w}" stroke="var(--ink)" stroke-dasharray="3 5" opacity=".5"/>${a.mist.map(m => `<circle cx="${X(m.ply + 1)}" cy="${Y(a.W[m.ply + 1])}" r="5" fill="#e4472d" stroke="var(--bg)" stroke-width="1.5"/>`).join('')}<path d="M${X(ply)} 0V${H}" stroke="var(--ink)" stroke-width="2"/>`; };
   svg.onclick = e => { const r = svg.getBoundingClientRect(); ply = Math.round((e.clientX - r.left) / r.width * a.san.length); draw(); }; const ob = new ResizeObserver(() => a && ev()); ob.observe(svg);
-  $('main').onclick = e => { const x = e.target.closest('[data-g]'), p = e.target.closest('[data-p]'); if (x) { g = byId.get(x.dataset.g); ply = 0; load(); if (innerWidth < 821) scrollTo({ top: 0 }); } if (p) { ply = +p.dataset.p; draw(); } };
+  $('main').onclick = e => { const x = e.target.closest('[data-g]'), p = e.target.closest('[data-p]'); if (x) { g = l.find(y => y.id === x.dataset.g); ply = 0; load(); if (innerWidth < 821) scrollTo({ top: 0 }); } if (p) { ply = +p.dataset.p; draw(); } };
   const step = d => { ply = Math.max(0, Math.min(a.san.length, ply + d)); draw(); }; $('#pv').onclick = () => step(-1); $('#nx').onclick = () => step(1); $('#ne').onclick = () => { ply = a.mist.find(m => m.ply > ply).ply; draw(); };
   const key = e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); }; addEventListener('keydown', key); cleanup = () => { removeEventListener('keydown', key); ob.disconnect(); }; load();
 }
@@ -252,12 +271,16 @@ const grade = (x, ok) => { const s = srs(), k = x.g + '/' + x.ply, b = ok ? Math
 const logTrain = () => { const d = store.get('dias', {}), k = new Date().toLocaleDateString('sv'); d[k] = (d[k] || 0) + 1; store.set('dias', d); };
 const done7 = () => { const d = store.get('dias', {}); let n = 0; for (let i = 0; i < 7; i++) { const t = new Date(); t.setDate(t.getDate() - i); n += d[t.toLocaleDateString('sv')] || 0; } return n; };
 const TR = [['erros', 'Meus erros', 'wq', () => due().length ? `${plural(due().length, 'posição', 'posições')} das suas partidas para resolver hoje.` : 'Tudo em dia. As próximas posições voltam nos próximos dias.'], ['solta', 'Peça solta', 'bn', () => 'Ache a peça que o adversário deixou de graça. É o hábito que mais evita derrotas.'],
-  ['abertura', 'Aberturas', 'wb', () => 'Aprenda uma sequência com o motivo de cada lance.'], ['finais', 'Finais', 'br', () => 'Ganhe do computador com pouca peça no tabuleiro.'], ['casas', 'Nome das casas', 'wp', () => 'Encontre o máximo de casas em um minuto.']];
+  ['relogio', 'Contra o relógio', 'wr', () => { const n = Math.min(10, sm.mist.filter(x => x.loss >= 18).length); return n ? 'Decida bem em 20 segundos e veja onde seu tempo vai embora.' : 'Veja onde seu tempo vai embora durante a partida.'; }],
+  ['taticas', 'Táticas', 'bq', () => 'Garfos, cravadas e mates do banco gratuito do Lichess.'], ['abertura', 'Aberturas', 'wb', () => 'Aprenda uma sequência com o motivo de cada lance.'], ['finais', 'Finais', 'br', () => 'Ganhe do computador com pouca peça no tabuleiro.'], ['casas', 'Nome das casas', 'wp', () => 'Encontre o máximo de casas em um minuto.'],
+  ['evolucao', 'Minha evolução', 'wk', () => 'Mês a mês: pontos, precisão e derrotas no tempo.'], ['comparar', 'Comparar jogadores', 'bk', () => 'Você e um amigo, lado a lado.']];
+const GRUPOS = [['Com as suas partidas', ['erros', 'relogio', 'solta']], ['Aprender', ['taticas', 'abertura', 'finais', 'casas']], ['Acompanhar', ['evolucao', 'comparar']]];
+const tmenu = () => { const k = location.hash.split('-')[1] || ''; return `<div class="tmenu" role="navigation" aria-label="Treinos"><a href="#treino">Todos</a>${TR.map(([x, t, p]) => `<a href="#treino-${x}" ${x === k ? 'aria-current="page"' : ''}>${ic(p)}${t}</a>`).join('')}</div>`; };
 function train() {
-  const n = done7(); shell(`<section class="band"><div class="stackv" style="margin-bottom:26px"><h1>O que vamos treinar?</h1><p class="soft">${n ? `Você completou ${plural(n, 'exercício', 'exercícios')} nos últimos 7 dias.` : 'Dez minutos por dia rendem mais do que uma hora no domingo.'}</p></div><div class="tr5">${TR.map(([k, t, p, f], i) => `<a class="tcard c${i}" style="text-decoration:none" href="#treino-${k}"><h2>${t}</h2><p>${f()}</p>${ic(p, 'art')}</a>`).join('')}</div></section>`);
+  const n = done7(); shell(`<section class="band"><div class="stackv" style="margin-bottom:26px"><h1>O que vamos treinar?</h1><p class="soft">${n ? `Você completou ${plural(n, 'exercício', 'exercícios')} nos últimos 7 dias.` : 'Dez minutos por dia rendem mais do que uma hora no domingo.'}</p></div>${GRUPOS.map(([n, ks], j) => `<h2 class="gt">${n}</h2><div class="tr5 n${ks.length}">${ks.map((k, i) => { const [, t, p, f] = TR.find(x => x[0] === k); return `<a class="tcard c${[[0, 1, 2], [4, 3, 0, 2], [1, 4]][j][i]}" style="text-decoration:none;animation-delay:${(j * 3 + i) * 35}ms" href="#treino-${k}"><h2>${t}</h2><p>${f()}</p>${ic(p, 'art')}</a>`; }).join('')}</div>`).join('')}</section>`);
 }
-function drill(title, sub) { shell(`<section class="band"><a class="txt" href="#treino">Todos os treinos</a><div class="stackv" style="gap:6px;margin:4px 0 24px"><h1>${title}</h1><p class="soft">${sub}</p></div><div class="play"><div id="b"></div><div class="stackv" id="side"></div></div></section>`); }
-const note = (c, t, s = '') => `<div class="note ${c}" role="status"><b>${t}</b>${s ? `<p>${s}</p>` : ''}</div>`;
+function drill(title, sub) { shell(`<section class="band">${tmenu()}<div class="stackv" style="gap:6px;margin:20px 0 24px"><h1>${title}</h1><p class="soft">${sub}</p></div><div class="play"><div id="b"></div><div class="stackv" id="side"></div></div></section>`); const c = $('.tmenu [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 60; }
+const note = (c, t, s = '') => (c && som(c === 'ok' ? 'certo' : 'errado'), `<div class="note ${c}" role="status"><b>${t}</b>${s ? `<p>${s}</p>` : ''}</div>`);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 function tErros() {
@@ -319,12 +342,12 @@ function tCasas() {
     tm = setInterval(() => { const r = end - Date.now(); if (r > 0) return void ($('#k').style.width = r / 600 + '%'); clearInterval(tm); bd.set({ onSquare: null, marks: {} }); const rec = n > best(); if (rec) store.set('casas', n); logTrain(); idle(`<span class="big">${n} casas</span><p>${rec ? 'Novo recorde. ' : ''}${bad ? `Você errou ${plural(bad, 'toque', 'toques')}.` : 'Nenhum toque errado.'}</p>`); }, 200); };
   idle(note('', 'Um minuto no relógio', 'Aparece o nome de uma casa e você toca nela. As letras da borda ficam escondidas.'));
 }
-const DR = { erros: tErros, solta: tSolta, abertura: tAbertura, finais: tFinais, casas: tCasas };
+const DR = { erros: tErros, solta: tSolta, abertura: tAbertura, finais: tFinais, casas: tCasas, relogio: tRelogio, taticas: tTaticas, evolucao: tEvolucao, comparar: tComparar };
 
 // ---------- plano ----------
 function plan() {
   const b = dg.filter(x => !x.good).slice(0, 3), g = b.map(x => x.go), a = g[0] || 'erros', c = g.find(x => x !== a) || (a === 'solta' ? 'erros' : 'solta'), d = g.find(x => x !== a && x !== c) || ['finais', 'abertura', 'erros'].find(x => x !== a && x !== c);
-  const T = { erros: ['Meus erros', 'Uma sessão de 10 posições'], solta: ['Peça solta', 'Duas rodadas, sem pressa'], abertura: ['Aberturas', 'Uma sequência com ajuda e duas de memória'], finais: ['Finais', 'Vença um final três vezes'], jogo: ['Jogar', 'Duas partidas de 10 minutos ou mais. Depois veja só os erros graves'], rev: ['Revisar a semana', 'Atualize o relatório e releia seu ponto fraco número 1'] };
+  const T = { erros: ['Meus erros', 'Uma sessão de 10 posições'], solta: ['Peça solta', 'Duas rodadas, sem pressa'], abertura: ['Aberturas', 'Uma sequência com ajuda e duas de memória'], finais: ['Finais', 'Vença um final três vezes'], relogio: ['Contra o relógio', 'Duas rodadas de 10 posições'], jogo: ['Jogar', 'Duas partidas de 10 minutos ou mais. Depois veja só os erros graves'], rev: ['Revisar a semana', 'Atualize o relatório e releia seu ponto fraco número 1'] };
   const W = [['Segunda', a], ['Terça', c], ['Quarta', 'jogo'], ['Quinta', a], ['Sexta', d], ['Sábado', 'jogo'], ['Domingo', 'rev']], now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - (now.getDay() + 6) % 7); const key = 'plano-' + S.user + '-' + mon.toLocaleDateString('sv'), ck = store.get(key, {}), today = (now.getDay() + 6) % 7;
   shell(`<section class="band teal"><div class="stackv"><h1>Seu plano para esta semana</h1><p>${b.length ? 'Montado a partir dos seus pontos fracos: ' + h(b.map(x => x.t[0].toLowerCase() + x.t.slice(1)).join('; ')) + '.' : 'Um plano equilibrado, até o diagnóstico ficar mais claro.'} Reserve de 10 a 20 minutos por dia.</p><div class="meter"><i id="pm"></i></div><p id="pt"></p></div></section>
   <section class="band"><div class="days">${W.map(([n, k], i) => `<label class="day ${ck[i] ? 'done' : ''}"><input type="checkbox" id="day${i}" data-d="${i}" ${ck[i] ? 'checked' : ''}><span><b>${n}${i === today ? ', hoje' : ''}: ${T[k][0]}</b><br><span class="soft">${T[k][1]}</span></span>${DR[k] ? `<a class="btn ${i === today ? '' : 'o'}" style="text-decoration:none" href="#treino-${k}">Abrir</a>` : k === 'rev' ? '<a class="btn o" style="text-decoration:none" href="#resumo">Abrir</a>' : ''}</label>`).join('')}</div></section>
@@ -333,22 +356,3 @@ function plan() {
   $$('[data-d]').forEach(x => x.onchange = () => { ck[x.dataset.d] = x.checked; store.set(key, ck); x.closest('.day').classList.toggle('done', x.checked); p(); });
 }
 
-// ---------- navegação ----------
-function route(keep) {
-  cleanup && cleanup(); cleanup = null; ro?.disconnect(); let v = location.hash.slice(1) || 'inicio';
-  if (v === 'inicio' || !S.user) { S.view = 'inicio'; home(); return scrollTo(0, 0); }
-  const [a, b] = v.split('-'); if (!NAV.some(n => n[0] === a)) return void (location.hash = 'resumo'); S.view = a;
-  ({ resumo: renderReport, aberturas: openings, erros: errors, partidas: gamesView, treino: () => (DR[b] || train)(), plano: plan })[a](); if (keep !== true) scrollTo(0, 0);
-}
-addEventListener('hashchange', () => route());
-document.addEventListener('click', e => { const q = s => e.target.closest(s); let x; if (q('[data-home]')) location.hash = 'inicio'; if (q('[data-again]')) { const u = S.user; location.hash = 'inicio'; setTimeout(() => loadUser(u), 50); } if (x = q('[data-an]')) analyse(+x.dataset.an); if (x = q('[data-cls]')) { S.cls = x.dataset.cls; compute(); renderReport(); } if (x = q('[data-per]')) { S.per = x.dataset.per; compute(); renderReport(); } if (x = q('[data-rc]')) { rcls = x.dataset.rc; ratingChart(); } });
-// Chamado pelo app Android quando uma versão nova já foi baixada (ou quando só um APK novo resolve).
-window.lalUpdate = (nome, nota, link) => {
-  $('.upd')?.remove(); const e = document.createElement('div'); e.className = 'upd'; e.setAttribute('role', 'status');
-  e.innerHTML = `<p><b>${link ? 'Há um aplicativo novo para baixar' : 'O app foi atualizado'}</b><br>${h(nota || 'Versão ' + nome)}${link ? '' : ' Reinicie para usar.'}</p><div class="row">${link ? `<a class="btn" style="text-decoration:none" href="${h(link)}">Baixar</a>` : '<button class="btn" id="updgo">Reiniciar agora</button>'}<button class="btn o" id="updno">Depois</button></div>`;
-  document.body.append(e); $('#updno').onclick = () => e.remove(); if (!link) $('#updgo').onclick = () => location.reload();
-};
-route();
-if (store.get('user') && location.hash && location.hash !== '#inicio') loadUser(store.get('user'));
-window.lalOk = true; // o app Android só mantém uma atualização que chega até aqui
-}
