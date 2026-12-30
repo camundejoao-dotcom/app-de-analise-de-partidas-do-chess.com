@@ -1,0 +1,1 @@
+# app-de-analise-de-partidas-do-chess.com
