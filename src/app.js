@@ -149,7 +149,7 @@ const RED = '#c9301a', GRN = '#0a7a56';
 // ---------- telas ----------
 const ABAS = [['inicio', 'Início', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'], ...(SRV ? [['jogar', 'Jogar', '<path d="M12 3a3.500 3.500 0 0 1 2 6.400c.3 3.200 1.200 5.200 3 7.100H7c1.800-1.900 2.700-3.900 3-7.100A3.500 3.500 0 0 1 12 3zM6 20.500h12"/>'], ['grupos', 'Grupos', '<path d="M4 5h11v8H9l-3 3v-3H4zM18 9h2v8h-2v3l-3-3h-4"/>']] : []), ['treino', 'Treinar', '<path d="M12 4a8 8 0 1 0 8 8M12 8a4 4 0 1 0 4 4M12 12l7-7M16 5h3V2"/>'], ['analise', 'Análise', '<path d="M4 20h16M7 16v-4M12 16V6M17 16V9"/>']];
 const SUB = [['resumo', 'Resumo'], ['aberturas', 'Aberturas'], ['erros', 'Erros'], ['partidas', 'Partidas'], ['plano', 'Plano']];
-const abaDe = () => SUB.some(s => s[0] === S.view) ? 'analise' : S.view === 'problema' ? 'treino' : S.view === 'conta' ? 'inicio' : S.view === 'jogar' && /^#jogar-[gt]\d/.test(location.hash) ? 'grupos' : S.view;
+const abaDe = () => SUB.some(s => s[0] === S.view) ? 'analise' : S.view === 'problema' ? 'treino' : ['conta', 'nivel'].includes(S.view) ? 'inicio' : S.view === 'jogar' && /^#jogar-[gt]\d/.test(location.hash) ? 'grupos' : S.view;
 let cleanup = null;
 function shell(body) {
   document.body.className = document.body.className.replace(/\b(foco|entrada|v-\w+)\b/g, '').trim() + ` v-${S.view}${/class="play"/.test(body) ? ' foco' : ''}`;
