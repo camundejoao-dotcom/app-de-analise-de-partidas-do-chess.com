@@ -22,4 +22,5 @@ const l = await ok(a2.p('link', { tempo: '5+0', cor: 'b' })); assert.equal((awai
 await ok(b.p('bloquear', { uid: A.eu.id })); await falha(a2.p('amigo', { nome: 'bia_' + k }), /encontrei/); await falha(a2.p('chat', { g: jogo, txt: 'oi' }), /fechado/);
 await falha(c.p('excluir', { senha: 'x' }), /confere/); await ok(c.p('excluir', { senha: 'segredo3' })); assert((await ok((await P()).p('token', { tok: C.tok }))).invalido);
 if (process.argv.includes('--tempo')) { const l = await ok(a2.p('link', { tempo: '3+2' })), x = await P(); await ok(x.p('criar', { nome: 'Dora' + k, senha: 'segredo4' })); await ok(x.p('jogar', { cod: l.cod })); await z(61500); assert.equal(a2.ult('jogo').g.res, 'x'); console.log('alarme do relógio ok'); }
+await ok(b.p('excluir', { senha: 'segredo2' })); await ok(a2.p('excluir', { senha: 'segredo1' })); // não deixa contas de teste para trás
 console.log('tudo certo; ida e volta de um lance:', Math.max(...ms).toFixed(0) + ' ms no máximo'); process.exit();
