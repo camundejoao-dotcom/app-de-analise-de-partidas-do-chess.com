@@ -89,7 +89,7 @@ export class Sala extends DurableObject {
       pedidos: this.q('SELECT de FROM a WHERE para=? AND ok=0', uid).map(r => this.pessoa(r.de)), enviados: this.q('SELECT para FROM a WHERE de=? AND ok=0', uid).map(r => this.pessoa(r.para)),
       convites: this.q('SELECT * FROM g WHERE st=0 AND alvo=? AND criado>?', uid, desde).map(g => this.convite(g)), meus: this.q('SELECT * FROM g WHERE st=0 AND dono=? AND criado>?', uid, desde).map(g => this.convite(g)),
       bloqueados: this.q('SELECT para FROM b WHERE de=?', uid).map(r => this.pessoa(r.para)), jogo: g ? g.id : 0,
-      ultimas: this.q("SELECT id,w,b,res,como,base,inc,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC LIMIT 15", uid).map(g => ({ id: g.id, cor: g.w === uid ? 'w' : 'b', res: g.res, como: g.como, tempo: this.tc(g), t: g.criado, op: this.pessoa(g.w === uid ? g.b : g.w).nome })) };
+      ultimas: this.q("SELECT id,w,b,res,como,base,inc,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC LIMIT 100", uid).map(g => ({ id: g.id, cor: g.w === uid ? 'w' : 'b', res: g.res, como: g.como, tempo: this.tc(g), t: g.criado, op: this.pessoa(g.w === uid ? g.b : g.w).nome })) };
   }
   lista(uid) { if (this.online(uid)) this.manda(uid, { t: 'estado', ...this.estado(uid) }); }
   async abre(uid, ws) { const tok = rnd(24); this.q('INSERT INTO s VALUES(?,?,?)', await sha(tok), uid, Date.now()); this.q('DELETE FROM s WHERE uid=?1 AND h NOT IN (SELECT h FROM s WHERE uid=?1 ORDER BY t DESC LIMIT 8)', uid); return this.liga(uid, ws, tok); }
@@ -138,7 +138,7 @@ export class Sala extends DurableObject {
   relogio() { const p = this.q('SELECT * FROM g WHERE st=1').map(g => this.prazo(this.vivos.get(g.id)?.g || g)); if (p.length) this.ctx.storage.setAlarm(Math.max(Date.now() + 50, Math.min(...p) + 30)); else this.ctx.storage.setAlarm(Date.now() + DIA); }
   async alarm() {
     for (const { id } of this.q('SELECT id FROM g WHERE st=1')) this.esgotou(this.viva(id));
-    this.q('DELETE FROM g WHERE st=0 AND criado<?', Date.now() - DIA); this.q("DELETE FROM g WHERE st=2 AND criado<?", Date.now() - (120 * DIA)); this.q('DELETE FROM s WHERE t<?', Date.now() - 365 * DIA); this.relogio();
+    this.q('DELETE FROM g WHERE st=0 AND criado<?', Date.now() - DIA); this.q("DELETE FROM g WHERE st=2 AND res='x' AND criado<?", Date.now() - DIA); /* só as anuladas somem; o histórico fica */ this.q('DELETE FROM s WHERE t<?', Date.now() - 365 * DIA); this.relogio();
   }
 }
 
