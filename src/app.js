@@ -129,7 +129,8 @@ class Board {
   }
   promove(a, b, l) {
     const d = document.createElement('div'); d.className = 'promo'; d.innerHTML = `<div role="dialog" aria-label="Escolha a peça">${['q', 'n', 'r', 'b'].map(t => `<button type="button" data-pr="${t}" aria-label="${PIECE[t]}">${ic(this.ch.turn() + t)}</button>`).join('')}</div>`;
-    d.onpointerdown = e => e.stopPropagation(); d.onclick = e => { e.stopPropagation(); const t = e.target.closest('[data-pr]'); d.remove(); if (t) { const m = l.find(x => x.promotion === t.dataset.pr); if (m && this.o.onMove) this.o.onMove(m); } else this.draw(); }; this.el.append(d);
+    let novo = false; d.onpointerdown = e => { e.stopPropagation(); novo = true; }; // o toque que abriu a escolha também gera um clique: só vale o próximo
+    d.onclick = e => { e.stopPropagation(); if (!novo && e.detail) return; const t = e.target.closest('[data-pr]'); d.remove(); if (t) { const m = l.find(x => x.promotion === t.dataset.pr); if (m && this.o.onMove) this.o.onMove(m); } else this.draw(); }; this.el.append(d);
   }
   go(a, b) { this.sel = null; const f = this.o.onMove, m = this.lm.find(m => m.from === a && m.to === b), l = this.lm.filter(m => m.from === a && m.to === b); if (l.length > 1 && this.o.promo) { this.draw(); return this.promove(a, b, l); } f(this.lm.find(x => x.from === a && x.to === b && x.promotion === 'q') || m); }
   draw() {
