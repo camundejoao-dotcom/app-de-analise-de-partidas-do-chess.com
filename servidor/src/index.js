@@ -58,7 +58,7 @@ export class Sala extends DurableObject {
   // ---------- conexões ----------
   eu(ws) { return ws.deserializeAttachment()?.uid || 0; }
   socks(uid, menos) {
-    return this.ctx.getWebSockets().filter(w => { if (w === menos || w.readyState !== 1) return false; const a = w.deserializeAttachment(); if (a?.uid !== uid) return false; const p = this.ctx.getWebSocketAutoResponseTimestamp(w); return Date.now() - Math.max(a.t, p ? +p : 0) < 65000; });
+    return this.ctx.getWebSockets().filter(w => { if (w === menos || w.readyState !== 1) return false; const a = w.deserializeAttachment(); if (a?.uid !== uid) return false; const p = this.ctx.getWebSocketAutoResponseTimestamp(w); return Date.now() - Math.max(a.t, p ? +p : 0) < 150000; });
   }
   online(uid, menos) { return this.socks(uid, menos).length > 0; }
   manda(uid, m) { const s = JSON.stringify(m); for (const w of this.socks(uid)) try { w.send(s); } catch {} }
