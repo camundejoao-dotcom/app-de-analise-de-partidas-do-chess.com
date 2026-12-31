@@ -153,7 +153,7 @@ function shell(body) {
   document.body.className = document.body.className.replace(/\b(foco|v-\w+)\b/g, '').trim() + ` v-${S.view}${/class="play"/.test(body) ? ' foco' : ''}`;
   body = body.replace(/<section class="band">(?=(?:(?!<\/section>)[^])*class="play")/, '<section class="band pg">');
   app.innerHTML = `<header class="top"><a class="brand" href="#resumo">${ic('wn')}Lance a Lance</a><nav aria-label="Seções">${NAV.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><button class="who" data-home>${S.demo || !S.user ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></header><main>${body}</main>${foot()}`;
-  const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
+  pontinho(); const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
 }
 const foot = () => `<footer class="band soft"><p>Grátis. A análise roda no seu aparelho.${SRV ? ' A conta serve só para jogar online.' : ''} Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p><p class="whof"><button class="who" data-home>${S.demo || !S.user ? 'Usar minhas partidas' : 'Trocar usuário do Chess.com (' + h(S.user) + ')'}</button></p><p>Versão ${VERSION}</p></footer>`;
 const WDL = [['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']];
