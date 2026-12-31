@@ -2,6 +2,7 @@
 // Um único Durable Object (Sala) guarda tudo em SQLite e mantém as conexões abertas.
 import { DurableObject } from 'cloudflare:workers';
 import { Chess } from 'chess.js';
+import PROBLEMAS from './problemas.json';
 
 const PACOTE = 'https://raw.githubusercontent.com/camundejoao-dotcom/app-de-analise-de-partidas-do-chess.com/download/';
 
@@ -54,7 +55,14 @@ export class Sala extends DurableObject {
       CREATE INDEX IF NOT EXISTS gm_uid ON gm(uid);
       CREATE TABLE IF NOT EXISTS ms(id INTEGER PRIMARY KEY AUTOINCREMENT, gr INT, uid INT, t INT, tipo TEXT, txt TEXT, x TEXT, resp INT, cod TEXT);
       CREATE INDEX IF NOT EXISTS ms_gr ON ms(gr, id);
-      CREATE INDEX IF NOT EXISTS ms_cod ON ms(cod);`);
+      CREATE INDEX IF NOT EXISTS ms_cod ON ms(cod);
+      CREATE TABLE IF NOT EXISTS vo(ms INT, uid INT, u TEXT, t INT, PRIMARY KEY(ms, uid)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS pr(dia INT, uid INT, tent INT, ms INT, t INT, PRIMARY KEY(dia, uid)) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS pr_uid ON pr(uid, dia);
+      CREATE TABLE IF NOT EXISTS tor(id INTEGER PRIMARY KEY AUTOINCREMENT, gr INT, nome TEXT, dono INT, tempo TEXT, dias INT, st INT DEFAULT 0, criado INT, comeco INT, fim INT, camp TEXT DEFAULT '[]', tab TEXT);
+      CREATE INDEX IF NOT EXISTS tor_gr ON tor(gr, id);
+      CREATE TABLE IF NOT EXISTS ti(tor INT, uid INT, t INT, PRIMARY KEY(tor, uid)) WITHOUT ROWID;`);
+    if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'tor')) this.sql.exec('ALTER TABLE g ADD COLUMN tor INT; CREATE INDEX g_tor ON g(tor);');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   q(s, ...a) { return this.sql.exec(s, ...a).toArray(); }
@@ -96,7 +104,7 @@ export class Sala extends DurableObject {
       const r = await f.call(this, m, at.uid, ws, at); ws.send(JSON.stringify({ t: 'r', id: m.id, ok: r ?? true }));
     } catch (e) { if (!(e instanceof Aviso)) console.error(e.stack || e); try { ws.send(JSON.stringify({ t: 'r', id: m.id, erro: e instanceof Aviso ? e.message : 'Algo deu errado. Tente de novo.' })); } catch {} }
   }
-  webSocketClose(ws) { const uid = this.eu(ws); try { ws.close(); } catch {} if (uid && !this.online(uid, ws)) this.presenca(uid, ws); }
+  webSocketClose(ws) { const uid = this.eu(ws), v = ws.deserializeAttachment()?.vendo; try { ws.close(); } catch {} if (uid && !this.online(uid, ws)) this.presenca(uid, ws); if (v) this.contaPlateia(v); }
   webSocketError(ws) { this.webSocketClose(ws); }
   presenca(uid) { for (const f of this.amigos(uid)) if (this.online(f)) this.lista(f); const g = this.jogo(uid); if (g) this.manda(g.w === uid ? g.b : g.w, { t: 'conexao', g: g.id, on: this.online(uid) }); }
 
@@ -107,10 +115,10 @@ export class Sala extends DurableObject {
   jogo(uid) { return this.um('SELECT * FROM g WHERE st=1 AND (w=?1 OR b=?1)', uid); }
   estado(uid) {
     const u = this.um('SELECT id,nome,chess,pts,v,e,d FROM u WHERE id=?', uid), g = this.jogo(uid), desde = Date.now() - DIA;
-    return { eu: { ...u, pts: Math.round(u.pts) }, amigos: this.amigos(uid).map(x => ({ ...this.pessoa(x), jogando: !!this.jogo(x) })),
+    return { eu: { ...u, pts: Math.round(u.pts) }, amigos: this.amigos(uid).map(x => ({ ...this.pessoa(x), jogando: this.jogo(x)?.id || 0 })),
       pedidos: this.q('SELECT de FROM a WHERE para=? AND ok=0', uid).map(r => this.pessoa(r.de)), enviados: this.q('SELECT para FROM a WHERE de=? AND ok=0', uid).map(r => this.pessoa(r.para)),
       convites: this.q('SELECT * FROM g WHERE st=0 AND alvo=? AND criado>?', uid, desde).map(g => this.convite(g)), meus: this.q('SELECT * FROM g WHERE st=0 AND dono=? AND criado>?', uid, desde).map(g => this.convite(g)),
-      bloqueados: this.q('SELECT para FROM b WHERE de=?', uid).map(r => this.pessoa(r.para)), jogo: g ? g.id : 0, grupos: this.grupos(uid),
+      dia: this.meuDia(uid), bloqueados: this.q('SELECT para FROM b WHERE de=?', uid).map(r => this.pessoa(r.para)), jogo: g ? g.id : 0, grupos: this.grupos(uid),
       ultimas: this.q("SELECT id,w,b,res,como,base,inc,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC LIMIT 100", uid).map(g => ({ id: g.id, cor: g.w === uid ? 'w' : 'b', res: g.res, como: g.como, tempo: this.tc(g), t: g.criado, op: this.pessoa(g.w === uid ? g.b : g.w).nome })) };
   }
   // ---------- grupos ----------
@@ -120,23 +128,23 @@ export class Sala extends DurableObject {
   grupos(uid) {
     return this.q('SELECT gr.id, gr.nome, gr.dono, gm.desde, gm.lido, gm.mudo, gr.criado, (SELECT COUNT(*) FROM gm z WHERE z.gr=gr.id) n FROM gm JOIN gr ON gr.id=gm.gr WHERE gm.uid=?', uid).map(g => {
       const u = this.um("SELECT * FROM ms WHERE gr=? AND id>? AND tipo!='x' ORDER BY id DESC LIMIT 1", g.id, g.desde), novas = this.um("SELECT COUNT(*) c FROM (SELECT 1 FROM ms WHERE gr=? AND id>? AND uid!=? AND uid!=0 AND tipo!='x' LIMIT 100)", g.id, Math.max(g.lido, g.desde), uid).c;
-      return { id: g.id, nome: g.nome, n: g.n, lido: g.lido, mudo: g.mudo, novas, ult: u ? { de: u.uid ? this.nome(u.uid) : '', txt: this.resumo(u), t: u.t } : { de: '', txt: '', t: g.criado } };
+      return { id: g.id, nome: g.nome, n: g.n, lido: g.lido, mudo: g.mudo, novas, tor: this.cartaoTor(g.id), ult: u ? { de: u.uid ? this.nome(u.uid) : '', txt: this.resumo(u), t: u.t } : { de: '', txt: '', t: g.criado } };
     }).sort((a, b) => b.ult.t - a.ult.t);
   }
-  resumo(m) { return m.tipo === 'x' ? 'Mensagem apagada' : m.txt || (m.tipo === 'partida' ? 'Enviou uma partida' : m.tipo === 'desafio' ? 'Desafiou o grupo' : ''); }
+  resumo(m) { return m.tipo === 'x' ? 'Mensagem apagada' : m.txt || (m.tipo === 'partida' ? 'Enviou uma partida' : m.tipo === 'desafio' ? 'Desafiou o grupo' : m.tipo === 'voto' ? 'Qual lance você faria?' : ''); }
   // O cartão de desafio acompanha a partida: aberto, jogando, resultado.
   desafio(cod) {
     const g = this.um('SELECT * FROM g WHERE cod=?', cod); if (!g || (g.st === 0 && g.criado < Date.now() - DIA)) return { st: 3 }; if (!g.st) return { st: 0, cod, tempo: this.tc(g), cor: g.cor };
-    return { st: g.st, w: this.nome(g.w), b: this.nome(g.b), ...(g.st === 2 && g.res !== 'x' ? this.retrato(g) : { tempo: this.tc(g), x: g.res === 'x' }) };
+    return { st: g.st, g: g.id, w: this.nome(g.w), b: this.nome(g.b), ...(g.st === 2 && g.res !== 'x' ? this.retrato(g) : { tempo: this.tc(g), x: g.res === 'x' }) };
   }
   retrato(g) { return { o: 'online', w: this.nome(g.w), b: this.nome(g.b), res: g.res, como: g.como, l: g.lances, tempo: this.tc(g), t: g.criado }; }
   msg(m) {
     const r = m.resp && this.um('SELECT * FROM ms WHERE id=? AND gr=?', m.resp, m.gr);
-    return { id: m.id, u: m.uid, de: m.uid ? this.nome(m.uid) : '', t: m.t, tipo: m.tipo, txt: m.txt, x: m.tipo === 'desafio' ? this.desafio(m.cod) : m.x ? JSON.parse(m.x) : null, resp: r ? { id: r.id, de: this.nome(r.uid), txt: this.resumo(r).slice(0, 90) } : null };
+    return { id: m.id, u: m.uid, de: m.uid ? this.nome(m.uid) : '', t: m.t, tipo: m.tipo, txt: m.txt, x: m.tipo === 'desafio' ? this.desafio(m.cod) : m.tipo === 'voto' ? { ...JSON.parse(m.x), jog: undefined, quem: this.q('SELECT uid FROM vo WHERE ms=? ORDER BY t', m.id).map(r => r.uid) } : m.x ? JSON.parse(m.x) : null, resp: r ? { id: r.id, de: this.nome(r.uid), txt: this.resumo(r).slice(0, 90) } : null };
   }
   posta(gr, uid, tipo, txt, x = null, resp = null, cod = null) {
     const m = this.um('INSERT INTO ms(gr,uid,t,tipo,txt,x,resp,cod) VALUES(?,?,?,?,?,?,?,?) RETURNING *', gr, uid, Date.now(), tipo, txt, x && JSON.stringify(x), resp, cod);
-    if (uid) this.q('UPDATE gm SET lido=? WHERE gr=? AND uid=?', m.id, gr, uid); if (m.id % 20 === 0) this.q('DELETE FROM ms WHERE gr=?1 AND id<(SELECT MIN(id) FROM (SELECT id FROM ms WHERE gr=?1 ORDER BY id DESC LIMIT 1000))', gr);
+    if (uid) this.q('UPDATE gm SET lido=? WHERE gr=? AND uid=?', m.id, gr, uid); if (m.id % 20 === 0) this.q('DELETE FROM ms WHERE gr=?1 AND id<(SELECT MIN(id) FROM (SELECT id FROM ms WHERE gr=?1 ORDER BY id DESC LIMIT 1000))', gr), this.q('DELETE FROM vo WHERE ms NOT IN (SELECT id FROM ms)');
     const v = { t: 'gmsg', gr, nome: this.um('SELECT nome FROM gr WHERE id=?', gr).nome, m: this.msg(m) }; for (const p of this.gente(gr)) this.manda(p, v); return m.id;
   }
   cartoes(cods) { for (const c of cods) for (const m of this.q('SELECT * FROM ms WHERE cod=?', c)) { const v = { t: 'gmuda', gr: m.gr, m: this.msg(m) }; for (const p of this.gente(m.gr)) this.manda(p, v); } }
@@ -144,8 +152,9 @@ export class Sala extends DurableObject {
   mudou(gr) { for (const p of this.gente(gr)) { this.lista(p); this.manda(p, { t: 'ginfo', gr }); } }
   poe(gr, uid) { const u = this.um('SELECT MAX(id) m FROM ms').m || 0; this.q('INSERT OR IGNORE INTO gm(gr,uid,desde,lido,t) VALUES(?,?,?,?,?)', gr, uid, u, u, Date.now()); }
   tira(gr, uid, frase) {
+    for (const t of this.q('SELECT tor.id, st FROM tor JOIN ti ON ti.tor=tor.id WHERE gr=? AND uid=? AND st<2', gr, uid)) this.foraTor(t.id, uid);
     this.q('DELETE FROM gm WHERE gr=? AND uid=?', gr, uid); this.manda(uid, { t: 'gfora', gr }); this.lista(uid); const resto = this.gente(gr);
-    if (!resto.length) { this.q('DELETE FROM ms WHERE gr=?', gr); this.q('DELETE FROM gr WHERE id=?', gr); return; }
+    if (!resto.length) { this.apagaTor(gr); this.q('DELETE FROM ms WHERE gr=?', gr); this.q('DELETE FROM gr WHERE id=?', gr); return; }
     this.posta(gr, 0, 'nota', frase); if (this.um('SELECT dono FROM gr WHERE id=?', gr).dono === uid) { this.q('UPDATE gr SET dono=? WHERE id=?', resto[0], gr); this.posta(gr, 0, 'nota', `${this.nome(resto[0])} agora cuida do grupo`); } this.mudou(gr);
   }
   dona(gr, uid) { const g = this.membro(gr, uid); if (g.dono !== uid) erro('Só quem cuida do grupo pode fazer isso.'); return g; }
@@ -167,22 +176,23 @@ export class Sala extends DurableObject {
 
   // ---------- partidas ----------
   tc(g) { return g.base / MIN + '+' + g.inc / 1000; }
-  convite(g) { return { id: g.id, cod: g.cod, de: this.pessoa(g.dono), para: g.alvo ? this.pessoa(g.alvo) : null, tempo: this.tc(g), cor: g.cor, t: g.criado }; }
-  novo(uid, m, alvo) {
+  convite(g) { return { id: g.id, cod: g.cod, de: this.pessoa(g.dono), para: g.alvo ? this.pessoa(g.alvo) : null, tempo: this.tc(g), cor: g.cor, t: g.criado, tor: g.tor ? this.um('SELECT nome FROM tor WHERE id=?', g.tor)?.nome : undefined }; }
+  novo(uid, m, alvo, tor = null) {
     const [b, i] = (TEMPOS.includes(m.tempo) ? m.tempo : '10+0').split('+').map(Number); let cod; cod = this.codGrupo();
-    return this.um('INSERT INTO g(cod,dono,alvo,cor,base,inc,criado) VALUES(?,?,?,?,?,?,?) RETURNING *', cod, uid, alvo, ['w', 'b'].includes(m.cor) ? m.cor : '', b * MIN, i * 1000, Date.now());
+    return this.um('INSERT INTO g(cod,dono,alvo,cor,base,inc,criado,tor) VALUES(?,?,?,?,?,?,?,?) RETURNING *', cod, uid, alvo, ['w', 'b'].includes(m.cor) ? m.cor : '', b * MIN, i * 1000, Date.now(), tor);
   }
   comeca(g, uid) {
+    if (g.tor && this.duelo(g.tor, uid, g.dono)) { this.q('DELETE FROM g WHERE id=?', g.id); this.lista(uid); this.lista(g.dono); erro('Esta partida do torneio não está mais aberta.'); }
     if (this.jogo(uid)) erro('Termine sua partida atual primeiro.'); if (this.jogo(g.dono)) erro('Essa pessoa já está em outra partida.');
     if (!this.online(g.dono)) { // quem desafiou saiu: o convite volta para essa pessoa, que recebe o aviso
-      this.q('DELETE FROM g WHERE id=? OR (st=0 AND dono=? AND alvo=?)', g.id, uid, g.dono); this.novo(uid, { tempo: this.tc(g), cor: g.cor === 'w' ? 'b' : g.cor === 'b' ? 'w' : '' }, g.dono); this.lista(uid); return { espera: this.pessoa(g.dono).nome };
+      this.q('DELETE FROM g WHERE id=? OR (st=0 AND dono=? AND alvo=?)', g.id, uid, g.dono); this.novo(uid, { tempo: this.tc(g), cor: g.cor === 'w' ? 'b' : g.cor === 'b' ? 'w' : '' }, g.dono, g.tor); this.lista(uid); return { espera: this.pessoa(g.dono).nome };
     }
     const dono = g.cor || (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'w' : 'b'), w = dono === 'w' ? g.dono : uid, b = dono === 'w' ? uid : g.dono;
     this.q('UPDATE g SET st=1,w=?,b=?,tw=base,tb=base,ult=?,criado=? WHERE id=?', w, b, Date.now(), Date.now(), g.id);
     const cods = [g.cod, ...this.abertos(w, b)];
     // os outros convites destes dois perdem a validade
     const outros = this.q('SELECT dono,alvo FROM g WHERE st=0 AND dono IN (?1,?2)', w, b); this.q('DELETE FROM g WHERE st=0 AND dono IN (?1,?2)', w, b);
-    this.solta(g.id); for (const x of new Set([w, b, ...outros.map(o => o.alvo)])) if (x) this.lista(x); this.relogio(); this.cartoes(cods); return { jogo: g.id };
+    this.solta(g.id); for (const x of new Set([w, b, ...outros.map(o => o.alvo)])) if (x) this.lista(x); this.relogio(); this.cartoes(cods); this.vivas(w, b); if (g.tor) this.torMudou(g.tor); return { jogo: g.id };
   }
   viva(id) { let v = this.vivos.get(id); if (!v) { const g = this.um('SELECT * FROM g WHERE id=?', id); if (!g) erro('Partida não encontrada.'); const c = new Chess(); for (const l of g.lances.split(' ').filter(Boolean)) c.move({ from: l.slice(0, 2), to: l.slice(2, 4), promotion: l[4] }); v = { g, c }; if (g.st === 1) this.vivos.set(id, v); } return v; }
   minha(id, uid) { const v = this.viva(+id); if (v.g.w !== uid && v.g.b !== uid) erro('Esta partida não é sua.'); return v; }
@@ -191,6 +201,44 @@ export class Sala extends DurableObject {
     return { id: g.id, w: this.pessoa(g.w), b: this.pessoa(g.b), base: g.base, inc: g.inc, lances: g.lances, tw: Math.max(0, t.w), tb: Math.max(0, t.b), em: agora, st: g.st, res: g.res, como: g.como, oferta: g.oferta, chat: JSON.parse(g.chat), dp: g.dp, criado: g.criado };
   }
   solta(id) { const { g } = this.viva(id), m = { t: 'jogo', g: this.foto(g) }; this.manda(g.w, m); this.manda(g.b, m); }
+  // ---------- assistir ----------
+  plateia(id) { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && w.deserializeAttachment()?.vendo === id); }
+  mostra(id, m) { const s = JSON.stringify(m); for (const w of this.plateia(id)) try { w.send(s); } catch {} }
+  publico(g) { return { ...this.foto(g), chat: [], oferta: null }; }
+  contaPlateia(id) { const g = this.um('SELECT w,b,st FROM g WHERE id=?', id); if (g?.st !== 1) return; const m = { t: 'plateia', g: id, n: new Set(this.plateia(id).map(w => this.eu(w))).size }; this.manda(g.w, m); this.manda(g.b, m); this.mostra(id, m); }
+  larga(ws) { const a = ws.deserializeAttachment(), v = a?.vendo; if (!v) return; delete a.vendo; ws.serializeAttachment(a); this.contaPlateia(v); }
+  // quem convive com a pessoa: amigos e gente dos mesmos grupos
+  turma(uid) { return new Set([...this.amigos(uid), ...this.q('SELECT DISTINCT b.uid x FROM gm a JOIN gm b ON b.gr=a.gr WHERE a.uid=?1 AND b.uid!=?1', uid).map(r => r.x)].filter(x => !this.bloq(uid, x))); }
+  vivas(...us) { const s = new Set(us.flatMap(u => [...this.turma(u)])); for (const p of s) this.manda(p, { t: 'vivas' }); }
+
+  // ---------- problema do dia ----------
+  hoje() { return Math.floor((Date.now() - 3 * 36e5) / DIA); } // vira à meia-noite de Brasília
+  meuDia(uid) { const d = this.hoje(), l = this.q('SELECT dia,tent FROM pr WHERE uid=? ORDER BY dia DESC LIMIT 400', uid); let n = 0, e = l[0]?.dia === d ? d : d - 1; for (const r of l) { if (r.dia !== e || !r.tent) break; n++; e--; } return { feito: l[0]?.dia === d, seq: n }; }
+
+  // ---------- torneios: todos contra todos dentro do grupo ----------
+  torneio(id, uid) { const t = this.um('SELECT * FROM tor WHERE id=?', +id); if (!t) erro('Este torneio não existe mais.'); this.membro(t.gr, uid); return t; }
+  inscritos(id) { return this.q('SELECT uid FROM ti WHERE tor=? ORDER BY t, uid', id).map(r => r.uid); }
+  duelo(id, a, b) { const t = this.um('SELECT st FROM tor WHERE id=?', id), i = this.inscritos(id); return !t || t.st !== 1 || !i.includes(a) || !i.includes(b) || !!this.um("SELECT 1 FROM g WHERE tor=?1 AND st>0 AND (res IS NULL OR res!='x') AND ((w=?2 AND b=?3) OR (w=?3 AND b=?2))", id, a, b); }
+  jogosTor(id) { return this.q("SELECT id,w,b,res,st FROM g WHERE tor=? AND st>0 AND (res IS NULL OR res!='x') ORDER BY id", id); }
+  tabela(id) {
+    const L = new Map(this.inscritos(id).map(u => [u, { u, j: 0, v: 0, e: 0, d: 0, pts: 0, cd: 0 }])), J = this.jogosTor(id).filter(g => g.st === 2 && L.has(g.w) && L.has(g.b)), p = (g, u) => g.res === '=' ? .5 : (g.res === 'w') === (g.w === u) ? 1 : 0;
+    for (const g of J) for (const u of [g.w, g.b]) { const x = L.get(u), k = p(g, u); x.j++; x.pts += k; x[k === 1 ? 'v' : k ? 'e' : 'd']++; }
+    for (const x of L.values()) for (const g of J) if (g.w === x.u || g.b === x.u) { const o = L.get(g.w === x.u ? g.b : g.w); if (o.pts === x.pts) x.cd += p(g, x.u); } // desempate: jogos entre os empatados
+    return [...L.values()].sort((a, b) => b.pts - a.pts || b.cd - a.cd || b.v - a.v || a.j - b.j);
+  }
+  avisaTor(gr, id) { for (const p of this.gente(gr)) { this.manda(p, { t: 'tmuda', gr, id }); this.lista(p); } }
+  torMudou(id) {
+    const t = this.um('SELECT * FROM tor WHERE id=?', id); if (!t) return; if (t.st === 1) { const n = this.inscritos(id).length, f = this.tabela(id).reduce((a, x) => a + x.j, 0) / 2; if (n < 2 || f >= n * (n - 1) / 2) return this.encerra(t); }
+    this.avisaTor(t.gr, t.id);
+  }
+  encerra(t) {
+    const l = this.tabela(t.id), a = l[0], camp = a && a.j ? l.filter(x => x.pts === a.pts && x.cd === a.cd && x.v === a.v).map(x => x.u) : []; this.q('UPDATE tor SET st=2,fim=?,camp=?,tab=? WHERE id=?', Date.now(), JSON.stringify(camp), JSON.stringify(l.map(x => ({ ...x, nome: this.nome(x.u) }))), t.id);
+    const inv = this.q('SELECT dono,alvo FROM g WHERE tor=? AND st=0', t.id); this.q('DELETE FROM g WHERE tor=? AND st=0', t.id); for (const x of new Set(inv.flatMap(i => [i.dono, i.alvo]))) this.lista(x);
+    this.posta(t.gr, 0, 'torneio', camp.length ? `${camp.map(u => this.nome(u)).join(' e ')} ${camp.length > 1 ? 'dividiram o título de' : 'venceu'} ${t.nome}` : `${t.nome} terminou sem partidas`, { id: t.id, fim: 1 }); this.avisaTor(t.gr, t.id);
+  }
+  foraTor(id, uid) { const t = this.um('SELECT st FROM tor WHERE id=?', id); this.q('DELETE FROM ti WHERE tor=? AND uid=?', id, uid); this.q('DELETE FROM g WHERE tor=?1 AND st=0 AND (dono=?2 OR alvo=?2)', id, uid); if (!t.st && !this.inscritos(id).length) { const { gr } = this.um('SELECT gr FROM tor WHERE id=?', id); this.q('DELETE FROM tor WHERE id=?', id); this.avisaTor(gr, id); } this.torMudou(id); }
+  apagaTor(gr) { for (const { id } of this.q('SELECT id FROM tor WHERE gr=?', gr)) { this.q('DELETE FROM ti WHERE tor=?', id); this.q('DELETE FROM g WHERE tor=? AND st=0', id); this.q('UPDATE g SET tor=NULL WHERE tor=?', id); } this.q('DELETE FROM tor WHERE gr=?', gr); this.q('DELETE FROM vo WHERE ms IN (SELECT id FROM ms WHERE gr=?)', gr); }
+  cartaoTor(gr) { const t = this.um('SELECT * FROM tor WHERE gr=? ORDER BY id DESC LIMIT 1', gr); if (!t || (t.st === 2 && t.fim < Date.now() - 3 * DIA)) return null; return { id: t.id, nome: t.nome, st: t.st, fim: t.fim, n: this.inscritos(t.id).length, camp: JSON.parse(t.camp).map(u => this.nome(u)) }; }
   grava(g) { this.q('UPDATE g SET lances=?,tw=?,tb=?,ult=?,oferta=?,chat=? WHERE id=?', g.lances, g.tw, g.tb, g.ult, g.oferta, g.chat, g.id); }
   fim(g, res, como) { // res: w, b, = ou x (anulada)
     if (g.st !== 1) return; g.st = 2; g.res = res; g.como = como; g.oferta = null;
@@ -199,7 +247,7 @@ export class Sala extends DurableObject {
       const c = x => x === 1 ? 'v' : x ? 'e' : 'd'; this.q(`UPDATE u SET pts=pts+?,${c(s)}=${c(s)}+1 WHERE id=?`, dp, g.w); this.q(`UPDATE u SET pts=pts-?,${c(1 - s)}=${c(1 - s)}+1 WHERE id=?`, dp, g.b);
     }
     this.grava(g); this.q('UPDATE g SET st=2,res=?,como=?,dp=? WHERE id=?', res, como, g.dp, g.id); this.vivos.delete(g.id);
-    const m = { t: 'jogo', g: this.foto(g) }; for (const x of [g.w, g.b]) { this.manda(x, m); this.lista(x); for (const f of this.amigos(x)) if (f !== g.w && f !== g.b) this.lista(f); } this.cartoes([g.cod]);
+    const m = { t: 'jogo', g: this.foto(g) }; this.mostra(g.id, { t: 've', g: this.publico(g) }); for (const x of [g.w, g.b]) { this.manda(x, m); this.lista(x); for (const f of this.amigos(x)) if (f !== g.w && f !== g.b) this.lista(f); } this.cartoes([g.cod]); this.vivas(g.w, g.b); if (g.tor) this.torMudou(g.tor);
   }
   prazo(g) { const n = g.lances ? g.lances.split(' ').length : 0; return n < 2 ? g.ult + MIN : g.ult + (n % 2 ? g.tb : g.tw); }
   esgotou(v) { // devolve true se a partida acabou por tempo
@@ -208,9 +256,11 @@ export class Sala extends DurableObject {
     else { const t = c.turn(), o = t === 'w' ? 'b' : 'w'; g[t === 'w' ? 'tw' : 'tb'] = 0; const so = c.board().flat().filter(p => p && p.color === o); so.length === 1 || (so.length === 2 && so.some(p => 'bn'.includes(p.type))) ? this.fim(g, '=', 'tempo, sem peças para dar mate') : this.fim(g, o, 'tempo'); }
     return true;
   }
-  relogio() { const p = this.q('SELECT * FROM g WHERE st=1').map(g => this.prazo(this.vivos.get(g.id)?.g || g)); if (p.length) this.ctx.storage.setAlarm(Math.max(Date.now() + 50, Math.min(...p) + 30)); else this.ctx.storage.setAlarm(Date.now() + DIA); }
+  relogio() { const p = [...this.q('SELECT * FROM g WHERE st=1').map(g => this.prazo(this.vivos.get(g.id)?.g || g)), ...this.q('SELECT fim FROM tor WHERE st=1').map(t => t.fim)]; if (p.length) this.ctx.storage.setAlarm(Math.min(Date.now() + DIA, Math.max(Date.now() + 50, Math.min(...p) + 30))); else this.ctx.storage.setAlarm(Date.now() + DIA); }
   async alarm() {
     for (const { id } of this.q('SELECT id FROM g WHERE st=1')) this.esgotou(this.viva(id));
+    for (const t of this.q('SELECT * FROM tor WHERE st=1 AND fim<=?', Date.now())) if (!this.um('SELECT 1 FROM g WHERE tor=? AND st=1', t.id)) this.encerra(t); else this.q('UPDATE tor SET fim=? WHERE id=?', Date.now() + 5 * MIN, t.id); // espera a partida que está no meio
+    this.q('DELETE FROM pr WHERE dia<?', this.hoje() - 400);
     this.q('DELETE FROM g WHERE st=0 AND criado<?', Date.now() - DIA); this.q("DELETE FROM g WHERE st=2 AND res='x' AND criado<?", Date.now() - DIA); /* só as anuladas somem; o histórico fica */ this.q('DELETE FROM s WHERE t<?', Date.now() - 365 * DIA); this.relogio();
   }
 }
@@ -234,11 +284,11 @@ const ACOES = {
   token: acao(async function (m, _, ws) { const s = this.um('SELECT uid FROM s WHERE h=?', await sha(String(m.tok || ''))); if (!s) return { invalido: 1 }; return this.liga(s.uid, ws); }, 1),
   convite: acao(function (m) { const gr = this.um('SELECT * FROM gr WHERE cod=?', String(m.cod || '').toUpperCase()); if (gr) { if (!m.v) erro('Atualize o aplicativo para entrar no grupo.'); return { grupo: gr.nome, cod: gr.cod, n: this.gente(gr.id).length, de: { nome: this.nome(gr.dono) } }; }
     const g = this.um('SELECT * FROM g WHERE cod=? AND st=0 AND criado>?', String(m.cod || '').toUpperCase(), Date.now() - DIA); if (!g) erro('Este desafio já foi usado ou expirou. Peça outro link.'); return this.convite(g); }, 1),
-  async sair(m, uid, ws) { this.q('DELETE FROM s WHERE h=?', await sha(String(m.tok || ''))); const a = ws.deserializeAttachment(); delete a.uid; ws.serializeAttachment(a); if (!this.online(uid)) this.presenca(uid); },
+  async sair(m, uid, ws) { this.q('DELETE FROM s WHERE h=?', await sha(String(m.tok || ''))); this.larga(ws); const a = ws.deserializeAttachment(); delete a.uid; ws.serializeAttachment(a); if (!this.online(uid)) this.presenca(uid); },
   async excluir(m, uid) {
     if (!this.limite('x' + uid, 5, 10 * MIN)) erro('Muitas tentativas. Espere 10 minutos.'); const u = this.um('SELECT sal,hash FROM u WHERE id=?', uid); if (!igual(await senhaHash(String(m.senha || '').slice(0, 100), u.sal), u.hash)) erro('A senha não confere.');
     const g = this.jogo(uid); if (g) this.fim(this.viva(g.id).g, g.w === uid ? 'b' : 'w', 'desistência'); const am = this.amigos(uid);
-    for (const { gr } of this.q('SELECT gr FROM gm WHERE uid=?', uid)) this.tira(gr, uid, `${this.nome(uid)} saiu do grupo`); this.q('DELETE FROM ms WHERE uid=?', uid);
+    for (const { gr } of this.q('SELECT gr FROM gm WHERE uid=?', uid)) this.tira(gr, uid, `${this.nome(uid)} saiu do grupo`); this.q('DELETE FROM ms WHERE uid=?', uid); this.q('DELETE FROM vo WHERE uid=?', uid); this.q('DELETE FROM pr WHERE uid=?', uid);
     for (const [t, c] of [['u', 'id'], ['s', 'uid']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, uid); this.q('DELETE FROM a WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM b WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM g WHERE st=0 AND (dono=?1 OR alvo=?1)', uid);
     for (const r of this.q('SELECT id,chat FROM g WHERE w=?1 OR b=?1', uid)) this.q('UPDATE g SET chat=? WHERE id=?', JSON.stringify(JSON.parse(r.chat).filter(x => x[0] !== uid)), r.id);
     for (const w of this.ctx.getWebSockets()) if (this.eu(w) === uid) { const a = w.deserializeAttachment(); delete a.uid; w.serializeAttachment(a); } am.forEach(x => this.lista(x));
@@ -267,7 +317,7 @@ const ACOES = {
     if (m.n !== n || c.turn() !== eu) erro('Não é sua vez.'); let l; try { l = c.move({ from: String(m.u).slice(0, 2), to: String(m.u).slice(2, 4), promotion: String(m.u)[4] }); } catch { erro('Lance inválido.'); }
     const t = Date.now(); if (n >= 1) { const k = eu === 'w' ? 'tw' : 'tb'; g[k] = Math.max(1, g[k] - (t - g.ult)) + g.inc; } g.ult = t; g.lances += (g.lances ? ' ' : '') + l.lan; if (g.oferta && g.oferta !== uid) g.oferta = null;
     if (c.isGameOver()) return void this.fim(g, c.isCheckmate() ? eu : '=', c.isCheckmate() ? 'xeque-mate' : c.isStalemate() ? 'rei afogado' : c.isThreefoldRepetition() ? 'repetição' : c.isInsufficientMaterial() ? 'falta de peças' : 'regra dos 50 lances');
-    this.grava(g); const x = { t: 'lance', g: g.id, n, u: l.lan, tw: g.tw, tb: g.tb, em: g.ult, oferta: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); this.relogio();
+    this.grava(g); const x = { t: 'lance', g: g.id, n, u: l.lan, tw: g.tw, tb: g.tb, em: g.ult, oferta: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); this.mostra(g.id, { ...x, t: 'vlance', oferta: null }); this.relogio();
   },
   desistir(m, uid) { const v = this.minha(m.g, uid), { g, c } = v; if (g.st !== 1 || this.esgotou(v)) return; c.history().length < 2 ? this.fim(g, 'x', 'partida cancelada no início') : this.fim(g, g.w === uid ? 'b' : 'w', 'desistência'); },
   empate(m, uid) { const v = this.minha(m.g, uid), { g, c } = v; if (g.st !== 1 || this.esgotou(v)) return; if (m.nao) { if (g.oferta !== uid) g.oferta = null; } else if (g.oferta && g.oferta !== uid) return void this.fim(g, '=', 'acordo'); else { if (c.history().length < 2) erro('Jogue pelo menos um lance antes.'); if (!this.limite('o' + uid + g.id, 3, 2 * MIN)) erro('Você já propôs empate há pouco.'); g.oferta = uid; } this.grava(g); const x = { t: 'oferta', g: g.id, de: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); },
@@ -278,7 +328,8 @@ const ACOES = {
   revanche(m, uid) {
     const { g } = this.minha(m.g, uid); if (g.st !== 2) return; const o = g.w === uid ? g.b : g.w; if (this.bloq(uid, o)) erro('Essa pessoa não está disponível.'); if (!this.online(o)) erro('Essa pessoa saiu do app.');
     const r = this.um('SELECT * FROM g WHERE st=0 AND dono=? AND alvo=?', o, uid); if (r) return this.comeca(r, uid); if (this.jogo(uid)) erro('Termine sua partida atual primeiro.'); if (!this.limite('d' + uid, 12, MIN)) erro('Muitos desafios seguidos. Espere um pouco.');
-    this.q('DELETE FROM g WHERE st=0 AND dono=? AND alvo=?', uid, o); const n = this.novo(uid, { tempo: this.tc(g), cor: g.w === uid ? 'b' : 'w' }, o); this.lista(uid); this.lista(o); this.manda(o, { t: 'aviso', tipo: 'revanche', c: this.convite(n), g: g.id });
+    this.q('DELETE FROM g WHERE st=0 AND dono=? AND alvo=?', uid, o); const n = this.novo(uid, { tempo: this.tc(g), cor: g.w === uid ? 'b' : 'w' }, o); // revanche não conta para o torneio
+    this.lista(uid); this.lista(o); this.manda(o, { t: 'aviso', tipo: 'revanche', c: this.convite(n), g: g.id });
   },
 
   // ---------- grupos ----------
@@ -291,7 +342,7 @@ const ACOES = {
   gabrir(m, uid) {
     const g = this.membro(m.gr, uid), l = this.q('SELECT * FROM ms WHERE gr=? AND id>? AND id<? ORDER BY id DESC LIMIT 41', g.id, g.desde, +m.antes || 1e15), mais = l.length > 40; if (mais) l.pop(); l.reverse();
     if (!m.antes && l.length && l[l.length - 1].id > g.lido) { this.q('UPDATE gm SET lido=? WHERE gr=? AND uid=?', l[l.length - 1].id, g.id, uid); this.lista(uid); }
-    return { id: g.id, nome: g.nome, dono: g.dono, cod: g.cod, mudo: g.mudo, mais, msgs: l.map(x => this.msg(x)), gente: this.gente(g.id).map(x => this.pessoa(x)) };
+    return { id: g.id, nome: g.nome, dono: g.dono, cod: g.cod, mudo: g.mudo, tor: this.cartaoTor(g.id), titulos: this.q("SELECT camp FROM tor WHERE gr=? AND st=2", g.id).flatMap(t => JSON.parse(t.camp)), mais, msgs: l.map(x => this.msg(x)), gente: this.gente(g.id).map(x => this.pessoa(x)) };
   },
   glido(m, uid) { const g = this.membro(m.gr, uid), id = Math.min(+m.m || 0, this.um('SELECT MAX(id) m FROM ms WHERE gr=?', g.id).m || 0); if (id > g.lido) { this.q('UPDATE gm SET lido=? WHERE gr=? AND uid=?', id, g.id, uid); this.lista(uid); } },
   gmsg(m, uid) {
@@ -304,7 +355,7 @@ const ACOES = {
     const g = this.membro(m.gr, uid); if (this.jogo(uid)) erro('Termine sua partida atual primeiro.'); if (!this.limite('d' + uid, 12, MIN)) erro('Muitos desafios seguidos. Espere um pouco.');
     const velhos = this.abertos(uid); this.q('DELETE FROM g WHERE st=0 AND dono=? AND alvo IS NULL', uid); const n = this.novo(uid, m, null); this.cartoes(velhos); this.lista(uid); return { id: this.posta(g.id, uid, 'desafio', '', null, null, n.cod) };
   },
-  gapagar(m, uid) { const g = this.membro(m.gr, uid), x = this.um('SELECT * FROM ms WHERE id=? AND gr=?', +m.m, g.id); if (!x || !x.uid || (x.uid !== uid && g.dono !== uid)) erro('Você não pode apagar esta mensagem.'); this.q("UPDATE ms SET tipo='x',txt='',x=NULL,resp=NULL,cod=NULL WHERE id=?", x.id); const v = { t: 'gmuda', gr: g.id, m: this.msg({ ...x, tipo: 'x', txt: '', x: null, resp: null }) }; for (const p of this.gente(g.id)) { this.manda(p, v); this.lista(p); } },
+  gapagar(m, uid) { const g = this.membro(m.gr, uid), x = this.um('SELECT * FROM ms WHERE id=? AND gr=?', +m.m, g.id); if (!x || !x.uid || (x.uid !== uid && g.dono !== uid)) erro('Você não pode apagar esta mensagem.'); this.q("UPDATE ms SET tipo='x',txt='',x=NULL,resp=NULL,cod=NULL WHERE id=?", x.id); this.q('DELETE FROM vo WHERE ms=?', x.id); const v = { t: 'gmuda', gr: g.id, m: this.msg({ ...x, tipo: 'x', txt: '', x: null, resp: null }) }; for (const p of this.gente(g.id)) { this.manda(p, v); this.lista(p); } },
   gadd(m, uid) {
     const g = this.membro(m.gr, uid), ja = this.gente(g.id), am = this.amigos(uid), ids = [...new Set((Array.isArray(m.uids) ? m.uids : []).map(Number))].filter(x => am.includes(x) && !ja.includes(x)); if (!ids.length) erro('Escolha pelo menos um amigo.'); if (ja.length + ids.length > GMAX) erro(`Um grupo tem no máximo ${GMAX} pessoas.`); if (!this.limite('ga' + uid, 20, 36e5)) erro('Muitas pessoas adicionadas. Espere um pouco.');
     for (const x of ids) this.poe(g.id, x); this.posta(g.id, 0, 'nota', `${this.nome(uid)} adicionou ${ids.map(x => this.nome(x)).join(', ')}`); this.mudou(g.id); for (const x of ids) this.manda(x, { t: 'aviso', tipo: 'grupo', gr: g.id, nome: g.nome, de: this.pessoa(uid) });
@@ -318,5 +369,61 @@ const ACOES = {
   gnome(m, uid) { const g = this.dona(m.gr, uid), nome = nomeGrupo(m.nome); if (nome === g.nome) return; this.q('UPDATE gr SET nome=? WHERE id=?', nome, g.id); this.posta(g.id, 0, 'nota', `${this.nome(uid)} mudou o nome para ${nome}`); this.mudou(g.id); },
   gcod(m, uid) { const g = this.dona(m.gr, uid); this.q('UPDATE gr SET cod=? WHERE id=?', this.codGrupo(), g.id); this.mudou(g.id); },
   gmudo(m, uid) { const g = this.membro(m.gr, uid); this.q('UPDATE gm SET mudo=? WHERE gr=? AND uid=?', m.v ? 1 : 0, g.id, uid); this.lista(uid); },
-  gfim(m, uid) { const g = this.dona(m.gr, uid), l = this.gente(g.id); for (const t of ['gm', 'ms']) this.q(`DELETE FROM ${t} WHERE gr=?`, g.id); this.q('DELETE FROM gr WHERE id=?', g.id); for (const p of l) { this.manda(p, { t: 'gfora', gr: g.id, nome: g.nome }); this.lista(p); } }
+  gfim(m, uid) { const g = this.dona(m.gr, uid), l = this.gente(g.id); this.apagaTor(g.id); for (const t of ['gm', 'ms']) this.q(`DELETE FROM ${t} WHERE gr=?`, g.id); this.q('DELETE FROM gr WHERE id=?', g.id); for (const p of l) { this.manda(p, { t: 'gfora', gr: g.id, nome: g.nome }); this.lista(p); } },
+
+  // ---------- votação de lance ----------
+  gvotacao(m, uid) {
+    const g = this.membro(m.gr, uid), txt = String(m.txt || '').replace(/\s+/g, ' ').trim().slice(0, 300); if (!this.limite('gm' + uid, 10, 12000)) erro('Devagar com as mensagens. Espere alguns segundos.');
+    const r = this.traz(m.partida || {}, uid, g), l = r.l.split(' '), n = Math.round(+m.n); if (!(n >= 0 && n < 700 && n <= l.length)) erro('Escolha um momento da partida.'); const c = new Chess(); for (const u of l.slice(0, n)) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); if (c.isGameOver()) erro('A partida terminou aqui. Escolha um momento anterior.');
+    return { id: this.posta(g.id, uid, 'voto', txt, { fen: c.fen(), last: n ? l[n - 1] : '', w: r.w, b: r.b, eu: r.eu, n, jog: l[n] || '' }) };
+  },
+  gvoto(m, uid) {
+    const g = this.membro(m.gr, uid), x = this.um("SELECT * FROM ms WHERE id=? AND gr=? AND id>? AND tipo='voto'", +m.m, g.id, g.desde); if (!x) erro('Esta votação não existe mais.'); if (this.um('SELECT 1 FROM vo WHERE ms=? AND uid=?', x.id, uid)) erro('Você já deu seu lance.');
+    let l; try { l = new Chess(JSON.parse(x.x).fen).move({ from: String(m.u).slice(0, 2), to: String(m.u).slice(2, 4), promotion: String(m.u)[4] }); } catch { erro('Lance inválido.'); }
+    this.q('INSERT INTO vo VALUES(?,?,?,?)', x.id, uid, l.lan, Date.now()); const v = { t: 'gmuda', gr: g.id, m: this.msg(x) }; for (const p of this.gente(g.id)) this.manda(p, v); return ACOES.gvotos.call(this, m, uid);
+  },
+  gvotos(m, uid) {
+    const g = this.membro(m.gr, uid), x = this.um("SELECT * FROM ms WHERE id=? AND gr=? AND id>? AND tipo='voto'", +m.m, g.id, g.desde); if (!x) erro('Esta votação não existe mais.'); if (!this.um('SELECT 1 FROM vo WHERE ms=? AND uid=?', x.id, uid)) erro('Dê o seu lance primeiro para ver os outros.');
+    return { jog: JSON.parse(x.x).jog, votos: this.q('SELECT uid,u FROM vo WHERE ms=? ORDER BY t', x.id).map(r => ({ u: r.u, id: r.uid, nome: this.nome(r.uid) })) };
+  },
+
+  // ---------- assistir ----------
+  vivas(m, uid) { const s = this.turma(uid); return this.q('SELECT * FROM g WHERE st=1 ORDER BY id DESC LIMIT 200').filter(g => g.w !== uid && g.b !== uid && (s.has(g.w) || s.has(g.b))).slice(0, 12).map(g => ({ id: g.id, w: this.pessoa(g.w), b: this.pessoa(g.b), tempo: this.tc(g), n: g.lances ? g.lances.split(' ').length : 0, fen: this.viva(g.id).c.fen(), tor: g.tor ? this.um('SELECT nome FROM tor WHERE id=?', g.tor)?.nome : undefined })); },
+  assistir(m, uid, ws) {
+    const v = this.viva(+m.g), { g } = v; if (g.w === uid || g.b === uid) erro('Esta partida é sua.'); const s = this.turma(uid); if (!s.has(g.w) && !s.has(g.b)) erro('Você só pode assistir a partidas de amigos e do seu grupo.'); if (this.bloq(uid, g.w) || this.bloq(uid, g.b)) erro('Esta partida não está disponível.');
+    this.esgotou(v); this.larga(ws); const x = this.viva(+m.g).g; if (x.st === 1) { ws.serializeAttachment({ ...ws.deserializeAttachment(), vendo: x.id }); this.contaPlateia(x.id); } return this.publico(x);
+  },
+  largar(m, uid, ws) { this.larga(ws); },
+
+  // ---------- problema do dia ----------
+  pdia: acao(function (m, uid) {
+    const dia = this.hoje(), p = PROBLEMAS[dia % PROBLEMAS.length], r = { dia, p: { fen: p[1], last: p[2], sol: p[3], nivel: p[4] } }; if (!uid) return r; const meu = this.um('SELECT tent,ms FROM pr WHERE dia=? AND uid=?', dia, uid), s = this.turma(uid);
+    const l = this.q('SELECT uid,tent,ms FROM pr WHERE dia=?', dia).filter(x => x.uid === uid || s.has(x.uid)); return { ...r, meu: meu || null, seq: this.meuDia(uid).seq, n: l.length, placar: meu ? l.map(x => ({ ...this.pessoa(x.uid), tent: x.tent, ms: x.ms })).sort((a, b) => (a.tent || 99) - (b.tent || 99) || a.ms - b.ms).slice(0, 50) : [] };
+  }, 1),
+  presolve(m, uid) { const dia = this.hoje(); if (+m.dia !== dia) erro('O problema do dia já mudou. Abra de novo.'); this.q('INSERT OR IGNORE INTO pr VALUES(?,?,?,?,?)', dia, uid, Math.max(0, Math.min(99, Math.round(+m.tent) || 0)), Math.max(0, Math.min(36e5, Math.round(+m.ms) || 0)), Date.now()); this.lista(uid); return ACOES.pdia.call(this, m, uid); },
+
+  // ---------- torneio ----------
+  tcriar(m, uid) {
+    const g = this.membro(m.gr, uid), nome = String(m.nome || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Torneio do grupo', dias = [1, 3, 7, 14].includes(+m.dias) ? +m.dias : 7, tempo = TEMPOS.includes(m.tempo) ? m.tempo : '10+0'; if (this.um('SELECT 1 FROM tor WHERE gr=? AND st<2', g.id)) erro('Este grupo já tem um torneio aberto.'); if (!this.limite('tc' + uid, 6, 36e5)) erro('Muitos torneios criados. Espere um pouco.');
+    const id = this.um('INSERT INTO tor(gr,nome,dono,tempo,dias,criado) VALUES(?,?,?,?,?,?) RETURNING id', g.id, nome, uid, tempo, dias, Date.now()).id; this.q('INSERT INTO ti VALUES(?,?,?)', id, uid, Date.now()); this.posta(g.id, uid, 'torneio', `Abri o torneio ${nome}. Quem entra?`, { id }); this.torMudou(id); return { id };
+  },
+  tver(m, uid) {
+    const t = this.torneio(m.to, uid), fim = t.st === 2, tab = fim && t.tab ? JSON.parse(t.tab) : this.tabela(t.id), J = this.jogosTor(t.id), nm = new Map(tab.map(x => [x.u, x.nome || this.nome(x.u)]));
+    return { id: t.id, gr: t.gr, grupo: this.um('SELECT nome FROM gr WHERE id=?', t.gr).nome, nome: t.nome, dono: t.dono, tempo: t.tempo, dias: t.dias, st: t.st, fim: t.fim, camp: JSON.parse(t.camp), tab: tab.map(x => ({ ...x, nome: nm.get(x.u), on: this.online(x.u), jogando: this.jogo(x.u)?.id || 0 })), jogos: J.map(g => ({ id: g.id, w: g.w, b: g.b, nw: nm.get(g.w) || this.nome(g.w), nb: nm.get(g.b) || this.nome(g.b), res: g.res, st: g.st })), chamei: this.q('SELECT alvo FROM g WHERE tor=? AND st=0 AND dono=? AND criado>?', t.id, uid, Date.now() - DIA).map(r => r.alvo), cuida: t.dono === uid || this.um('SELECT dono FROM gr WHERE id=?', t.gr).dono === uid };
+  },
+  tentrar(m, uid) { const t = this.torneio(m.to, uid); if (t.st) erro('As inscrições já terminaram.'); this.q('INSERT OR IGNORE INTO ti VALUES(?,?,?)', t.id, uid, Date.now()); this.torMudou(t.id); },
+  tsair(m, uid) { const t = this.torneio(m.to, uid); if (t.st === 2 || !this.inscritos(t.id).includes(uid)) return; if (this.um('SELECT 1 FROM g WHERE tor=? AND st=1 AND (w=?2 OR b=?2)', t.id, uid)) erro('Termine sua partida do torneio primeiro.'); if (t.st) this.posta(t.gr, 0, 'nota', `${this.nome(uid)} saiu do torneio`); this.foraTor(t.id, uid); },
+  tcomecar(m, uid) {
+    const t = this.torneio(m.to, uid); if (t.dono !== uid && this.um('SELECT dono FROM gr WHERE id=?', t.gr).dono !== uid) erro('Só quem criou o torneio pode começar.'); if (t.st) return; const n = this.inscritos(t.id).length; if (n < 3) erro('O torneio precisa de pelo menos 3 pessoas.');
+    this.q('UPDATE tor SET st=1,comeco=?,fim=? WHERE id=?', Date.now(), Date.now() + t.dias * DIA, t.id); this.posta(t.gr, 0, 'torneio', `${t.nome} começou! ${n} pessoas, todas contra todas.`, { id: t.id }); this.relogio(); this.torMudou(t.id);
+  },
+  tfim(m, uid) { const t = this.torneio(m.to, uid); if (t.dono !== uid && this.um('SELECT dono FROM gr WHERE id=?', t.gr).dono !== uid) erro('Só quem criou o torneio pode encerrar.'); if (t.st === 2) return; if (!t.st) { this.q('DELETE FROM ti WHERE tor=?', t.id); this.q('DELETE FROM tor WHERE id=?', t.id); this.posta(t.gr, 0, 'nota', `${this.nome(uid)} cancelou o torneio`); this.avisaTor(t.gr, t.id); return; } if (this.um('SELECT 1 FROM g WHERE tor=? AND st=1', t.id)) erro('Há uma partida do torneio em andamento.'); this.encerra(t); },
+  tjogar(m, uid) {
+    const t = this.torneio(m.to, uid), o = +m.uid; if (o === uid || this.duelo(t.id, uid, o)) erro('Esta partida do torneio não está aberta.'); if (this.bloq(uid, o)) erro('Essa pessoa não está disponível.'); if (this.jogo(uid)) erro('Termine sua partida atual primeiro.');
+    const r = this.um('SELECT * FROM g WHERE st=0 AND tor=? AND dono=? AND alvo=?', t.id, o, uid); if (r) return this.comeca(r, uid); if (!this.limite('d' + uid, 12, MIN)) erro('Muitos desafios seguidos. Espere um pouco.');
+    // cores alternadas pela ordem de inscrição: cada pessoa joga metade de brancas
+    const l = this.inscritos(t.id), a = l.indexOf(uid), b = l.indexOf(o), branca = (a + b) % 2 ? a < b : a > b; this.q('DELETE FROM g WHERE st=0 AND dono=? AND alvo=?', uid, o); const g = this.novo(uid, { tempo: t.tempo, cor: branca ? 'w' : 'b' }, o, t.id); this.lista(uid); this.lista(o); this.manda(o, { t: 'aviso', tipo: 'desafio', c: this.convite(g) }); this.torMudou(t.id); return { on: this.online(o) };
+  },
+  tpartida(m, uid) { const g = this.um('SELECT * FROM g WHERE id=? AND st=2', +m.g); if (!g?.tor) erro('Partida não encontrada.'); this.torneio(g.tor, uid); return this.retrato(g); },
+  tlista(m, uid) { const g = this.membro(m.gr, uid); return this.q('SELECT id,nome,st,fim,camp,criado FROM tor WHERE gr=? ORDER BY id DESC LIMIT 30', g.id).map(t => ({ ...t, camp: JSON.parse(t.camp).map(u => this.nome(u)) })); }
 };

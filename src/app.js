@@ -43,7 +43,7 @@ async function begin(user, json, demo, part) {
   S.an = new Map();
   if (demo) for (const [k, v] of Object.entries(demo.an)) S.an.set(k, v);
   else { store.set('user', user); await Promise.all(S.all.slice(-400).map(async g => { const a = await idb('an', 'readonly', o => o.get(g.id)); if (a) S.an.set(g.id, a); })); }
-  compute(); if (S.view === 'inicio') { if (['', '#inicio', '#'].includes(location.hash)) location.hash = 'resumo'; else route(); }
+  compute(); S.msg = null; const q = S.quer || 'resumo'; if (S.view === 'analise') { S.quer = null; if (location.hash === '#' + q) route(); else location.hash = q; } else if (S.view === 'treino' && $('#sem')) route(); else if ($('#ini')) pintaCasa();
   if (!demo && S.an.size < 15) analyse(20);
 }
 
@@ -78,11 +78,11 @@ async function loadUser(name) {
     else { loadMsg('Não consegui falar com o Chess.com daqui. Tente de novo ou envie o arquivo das partidas logo abaixo.'); $('#imp') && ($('#imp').open = true); }
   }
 }
-function loadMsg(t, p) { const e = $('#msg'); if (!e) return; e.innerHTML = `<p role="status">${h(t)}</p>${p == null ? '' : `<div class="meter"><i style="width:${Math.max(3, p * 100)}%"></i></div>`}`; }
+function loadMsg(t, p) { S.msg = [t, p]; const e = $('#msg'); if (!e) return; e.innerHTML = `<p role="status">${h(t)}</p>${p == null ? '' : `<div class="meter"><i style="width:${Math.max(3, p * 100)}%"></i></div>`}`; }
 
 // ---------- fila de análise ----------
 async function analyse(n) {
-  if (S.run && !S.run.done) return; const todo = games.filter(g => !S.an.has(g.id) && g.plies >= 10).slice(-n).reverse(); if (!todo.length) return;
+  if (!S.user || (S.run && !S.run.done)) return; const todo = games.filter(g => !S.an.has(g.id) && g.plies >= 10).slice(-n).reverse(); if (!todo.length) return;
   const run = S.run = { n: todo.length, k: 0, f: 0, done: false }, who = S.all; paintRun(); let p; try { p = engines(); } catch { run.err = 1; return paintRun(); }
   await Promise.all(p.map(async e => { let g; while (S.all === who && !run.stop && (g = todo.shift())) {
     try { const a = await analyseGame(g, f => e.go(f, 'nodes 60000'), x => { run.f = x; paintRun(); }); if (S.all !== who) return; S.an.set(g.id, a); idb('an', 'readwrite', o => o.put(a, g.id)); } catch (err) { console.warn('partida ignorada', g.id, err); }
@@ -147,29 +147,31 @@ class Board {
 const RED = '#c9301a', GRN = '#0a7a56';
 
 // ---------- telas ----------
-const NAV = [['resumo', 'Resumo'], ...(SRV ? [['jogar', 'Jogar']] : []), ['aberturas', 'Aberturas'], ['erros', 'Erros'], ['partidas', 'Partidas'], ['treino', 'Treino'], ['plano', 'Plano']];
+const ABAS = [['inicio', 'Início', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'], ...(SRV ? [['jogar', 'Jogar', '<path d="M12 3a3.500 3.500 0 0 1 2 6.400c.3 3.200 1.200 5.200 3 7.100H7c1.800-1.900 2.700-3.900 3-7.100A3.500 3.500 0 0 1 12 3zM6 20.500h12"/>'], ['grupos', 'Grupos', '<path d="M4 5h11v8H9l-3 3v-3H4zM18 9h2v8h-2v3l-3-3h-4"/>']] : []), ['treino', 'Treinar', '<path d="M12 4a8 8 0 1 0 8 8M12 8a4 4 0 1 0 4 4M12 12l7-7M16 5h3V2"/>'], ['analise', 'Análise', '<path d="M4 20h16M7 16v-4M12 16V6M17 16V9"/>']];
+const SUB = [['resumo', 'Resumo'], ['aberturas', 'Aberturas'], ['erros', 'Erros'], ['partidas', 'Partidas'], ['plano', 'Plano']];
+const abaDe = () => SUB.some(s => s[0] === S.view) ? 'analise' : S.view === 'problema' ? 'treino' : S.view === 'conta' ? 'inicio' : S.view === 'jogar' && /^#jogar-[gt]\d/.test(location.hash) ? 'grupos' : S.view;
 let cleanup = null;
 function shell(body) {
-  document.body.className = document.body.className.replace(/\b(foco|v-\w+)\b/g, '').trim() + ` v-${S.view}${/class="play"/.test(body) ? ' foco' : ''}`;
-  body = body.replace(/<section class="band">(?=(?:(?!<\/section>)[^])*class="play")/, '<section class="band pg">');
-  app.innerHTML = `<header class="top"><a class="brand" href="#resumo">${ic('wn')}Lance a Lance</a><nav aria-label="Seções">${NAV.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><button class="who" data-home>${S.demo || !S.user ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></header><main>${body}</main>${foot()}`;
-  pontinho(); const c = $('nav [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
+  document.body.className = document.body.className.replace(/\b(foco|entrada|v-\w+)\b/g, '').trim() + ` v-${S.view}${/class="play"/.test(body) ? ' foco' : ''}`;
+  body = body.replace(/<section class="band">(?=(?:(?!<\/section>)[^])*class="play")/, '<section class="band pg">'); const aba = abaDe(), sub = SUB.some(s => s[0] === S.view), eu = typeof ON !== 'undefined' && SRV ? minhaConta() : null;
+  app.innerHTML = `<header class="top"><a class="brand" href="#inicio">${ic('wn')}Lance a Lance</a><nav aria-label="Principal">${ABAS.map(([k, t, d]) => `<a href="#${k === 'analise' && S.user ? 'resumo' : k}" data-aba="${k}" ${k === aba ? 'aria-current="page"' : ''}>${I(d)}<span>${t}</span></a>`).join('')}</nav>${eu ? `<a class="eu2" href="#conta">${rosto(eu)}${h(eu.nome)}</a>` : ''}</header>${sub ? `<div class="sub"><div role="navigation" aria-label="Análise">${SUB.map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div><button class="who" data-home>${S.demo ? 'Usar minhas partidas' : h(S.user) + ', trocar'}</button></div>` : ''}<main>${body}</main>${foot(sub)}`;
+  pontinho(); const c = $('.sub [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 90;
 }
-const foot = () => `<footer class="band soft"><p>Grátis. A análise roda no seu aparelho.${SRV ? ' A conta serve só para jogar online.' : ''} Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p><p class="whof"><button class="who" data-home>${S.demo || !S.user ? 'Usar minhas partidas' : 'Trocar usuário do Chess.com (' + h(S.user) + ')'}</button></p><p>Versão ${VERSION}</p></footer>`;
+const foot = an => `<footer class="band soft"><p>Grátis. A análise roda no seu aparelho.${SRV ? ' A conta serve para jogar e conversar.' : ''} Usa os dados públicos do Chess.com, sem vínculo com o site. Motor Stockfish e peças de Colin M.L. Burnett, sob licença GPL.</p>${an ? `<p class="whof"><button class="who" data-home>${S.demo ? 'Usar minhas partidas' : 'Trocar usuário do Chess.com (' + h(S.user) + ')'}</button></p>` : ''}<p>Versão ${VERSION}</p></footer>`;
 const WDL = [['w', 'w', 'vitória', 'vitórias'], ['d', 'e', 'empate', 'empates'], ['l', 'l', 'derrota', 'derrotas']];
 // Os números ficam fora da barra: dentro dela, uma faixa estreita cortaria o texto.
 const wdlBar = (a, s) => `<div><div class="wdl ${s ? 's' : ''}" role="img" aria-label="${WDL.map(([k, , x, y]) => plural(a[k], x, y)).join(', ')}">${WDL.map(([k, c]) => a[k] ? `<span class="${c}" style="flex:${a[k]} 0 0"></span>` : '').join('')}</div>${s ? '' : `<div class="wdlt" aria-hidden="true">${WDL.map(([k, c, x, y]) => a[k] ? `<span><i class="${c}"></i>${plural(a[k], x, y)}</span>` : '').join('')}</div>`}</div>`;
 const bars = (a, max = Math.max(...a.map(x => x[1]), 1e-9), f = x => x) => `<div class="bars">${a.map(([t, v, sub, hot]) => `<div class="bar ${hot ? 'hot' : ''}"><span>${t}</span><b>${f(v)}${sub ? ` <span class="soft" style="font-weight:400">${sub}</span>` : ''}</b><div class="tr"><i style="width:${v / max * 100}%"></i></div></div>`).join('')}</div>`;
 
-function home() {
-  const d = JSON.parse($('#demo').textContent), list = Object.values(d.an).flatMap(a => a.mist).filter(x => x.theme === 'solta' && x.r && x.r.cap && x.r.cap !== 'p' && x.loss > 30), ex = list[0], last = store.get('user', '');
-  app.innerHTML = `<main><section class="band teal"><div class="hero"><div class="stackv" style="gap:20px"><span class="brand">${ic('wn')}Lance a Lance</span><h1>Veja por que você perde no xadrez e o que treinar primeiro</h1>
+function porta() {
+  const d = JSON.parse($('#demo').textContent), list = Object.values(d.an).flatMap(a => a.mist).filter(x => x.theme === 'solta' && x.r && x.r.cap && x.r.cap !== 'p' && x.loss > 30), ex = list[0], last = store.get('user', '') || ON.st?.eu.chess || '';
+  shell(`<section class="band teal"><div class="hero"><div class="stackv" style="gap:20px"><h1>Veja por que você perde no xadrez e o que treinar primeiro</h1>
   <p>Digite seu nome de usuário do Chess.com. Eu leio todas as suas partidas e explico, sem termos difíceis, o que está custando vitórias.</p>
   <form id="f"><div class="ask"><input id="u" value="${h(last)}" placeholder="Seu nome no Chess.com" aria-label="Nome de usuário do Chess.com" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"><button class="btn y">Analisar</button></div></form><div id="msg" class="stackv" style="gap:8px;max-width:500px"></div>
-  <div class="row"><button class="btn o" id="ex">Ver um relatório de exemplo</button>${SRV ? '<a class="btn o" style="text-decoration:none" href="#jogar">Jogar com amigos</a>' : ''}<a class="btn o" style="text-decoration:none" href="#jogar-bots">Jogar contra o computador</a></div>
+  <div class="row"><button class="btn o" id="ex">Ver um relatório de exemplo</button>${S.user && !S.demo ? `<a class="btn o" style="text-decoration:none" href="#resumo">Voltar ao relatório de ${h(S.user)}</a>` : ''}</div>
   <details id="imp"><summary>Prefere enviar um arquivo?</summary><div class="stackv"><p>No Chess.com, abra seu histórico de partidas, marque as que quiser e baixe em PGN. Escreva seu nome acima e escolha o arquivo.</p><label class="row"><input type="file" id="file" accept=".pgn,.txt" multiple></label></div></details></div>
   <div><div id="hb" style="margin-inline:auto"></div><p class="caption" id="hc" aria-live="polite"></p></div></div></section>
-  <section class="band"><div class="three">${[['Um diagnóstico', 'Seus pontos fortes e fracos em ordem de importância, cada um com o número que o comprova.'], ['Seus erros no tabuleiro', 'O que você jogou, como o adversário podia punir e qual lance era melhor.'], ['Treino com as suas posições', 'Os exercícios saem das partidas que você jogou e voltam até você acertar.']].map(([a, b]) => `<div class="stackv" style="gap:6px"><h3>${a}</h3><p class="soft">${b}</p></div>`).join('')}</div></section></main>${foot()}`;
+  <section class="band"><div class="three">${[['Um diagnóstico', 'Seus pontos fortes e fracos em ordem de importância, cada um com o número que o comprova.'], ['Seus erros no tabuleiro', 'O que você jogou, como o adversário podia punir e qual lance era melhor.'], ['Treino com as suas posições', 'Os exercícios saem das partidas que você jogou e voltam até você acertar.']].map(([a, b]) => `<div class="stackv" style="gap:6px"><h3>${a}</h3><p class="soft">${b}</p></div>`).join('')}</div></section>`); if (S.msg) loadMsg(...S.msg);
   const flip = ex.fen.split(' ')[1] === 'b', c = $('#hc'), b = new Board($('#hb'), { fen: ex.fen, flip, onMove: m => { const ok = m.from + m.to === ex.bu.slice(0, 4); b.set({ fen: m.after, last: [m.from, m.to], onMove: null, arrows: ok ? [] : m.from + m.to === ex.pu.slice(0, 4) ? [[ex.ru, RED]] : [] });
     c.innerHTML = `${ok ? '<b>É esse!</b> ' : m.from + m.to === ex.pu.slice(0, 4) ? '<b>Foi o erro da partida.</b> ' : '<b>O motor prefere outro.</b> '}${h(ok ? cap(say(ex.b)) + ' é o melhor lance aqui.' : cap(say(ex.b)) + ' era o melhor lance.')} <button class="txt" id="hr">Tentar de novo</button>`; $('#hr').onclick = home2; } });
   const intro = `<b>Experimente:</b> ${flip ? 'pretas' : 'brancas'} jogam. Qual lance você faria?`; const home2 = () => { b.o.onMove = mv; b.set({ fen: ex.fen, last: null, arrows: [] }); c.innerHTML = intro; }; const mv = b.o.onMove; c.innerHTML = intro;
@@ -277,14 +279,14 @@ const srsKey = () => 'srs-' + S.user, DAYS = [0, 1, 3, 7, 16, 35], srs = () => s
 const grade = (x, ok) => { const s = srs(), k = x.g + '/' + x.ply, b = ok ? Math.min(5, (s[k]?.b || 0) + 1) : 0; s[k] = { b, d: Date.now() + DAYS[b] * 864e5 }; store.set(srsKey(), s); logTrain(); };
 const logTrain = () => { const d = store.get('dias', {}), k = new Date().toLocaleDateString('sv'); d[k] = (d[k] || 0) + 1; store.set('dias', d); };
 const done7 = () => { const d = store.get('dias', {}); let n = 0; for (let i = 0; i < 7; i++) { const t = new Date(); t.setDate(t.getDate() - i); n += d[t.toLocaleDateString('sv')] || 0; } return n; };
-const TR = [['erros', 'Meus erros', 'wq', () => due().length ? `${plural(due().length, 'posição', 'posições')} das suas partidas para resolver hoje.` : 'Tudo em dia. As próximas posições voltam nos próximos dias.'], ['solta', 'Peça solta', 'bn', () => 'Ache a peça que o adversário deixou de graça. É o hábito que mais evita derrotas.'],
+const TR = [['erros', 'Meus erros', 'wq', () => !S.user ? 'As posições em que você errou, até acertar.' : due().length ? `${plural(due().length, 'posição', 'posições')} das suas partidas para resolver hoje.` : 'Tudo em dia. As próximas posições voltam nos próximos dias.'], ['solta', 'Peça solta', 'bn', () => 'Ache a peça que o adversário deixou de graça. É o hábito que mais evita derrotas.'],
   ['relogio', 'Contra o relógio', 'wr', () => { const n = Math.min(10, sm.mist.filter(x => x.loss >= 18).length); return n ? 'Decida bem em 20 segundos e veja onde seu tempo vai embora.' : 'Veja onde seu tempo vai embora durante a partida.'; }],
   ['taticas', 'Táticas', 'bq', () => 'Garfos, cravadas e mates do banco gratuito do Lichess.'], ['abertura', 'Aberturas', 'wb', () => 'Aprenda uma sequência com o motivo de cada lance.'], ['finais', 'Finais', 'br', () => 'Ganhe do computador com pouca peça no tabuleiro.'], ['casas', 'Nome das casas', 'wp', () => 'Encontre o máximo de casas em um minuto.'],
   ['evolucao', 'Minha evolução', 'wk', () => 'Mês a mês: pontos, precisão e derrotas no tempo.'], ['comparar', 'Comparar jogadores', 'bk', () => 'Você e um amigo, lado a lado.']];
 const GRUPOS = [['Com as suas partidas', ['erros', 'relogio', 'solta']], ['Aprender', ['taticas', 'abertura', 'finais', 'casas']], ['Acompanhar', ['evolucao', 'comparar']]];
 const tmenu = () => { const k = location.hash.split('-')[1] || ''; return `<div class="tmenu" role="navigation" aria-label="Treinos"><a href="#treino">Todos</a>${TR.map(([x, t, p]) => `<a href="#treino-${x}" ${x === k ? 'aria-current="page"' : ''}>${ic(p)}${t}</a>`).join('')}</div>`; };
 function train() {
-  const n = done7(); shell(`<section class="band"><div class="stackv" style="margin-bottom:26px"><h1>O que vamos treinar?</h1><p class="soft">${n ? `Você completou ${plural(n, 'exercício', 'exercícios')} nos últimos 7 dias.` : 'Dez minutos por dia rendem mais do que uma hora no domingo.'}</p></div>${GRUPOS.map(([n, ks], j) => `<h2 class="gt">${n}</h2><div class="tr5 n${ks.length}">${ks.map((k, i) => { const [, t, p, f] = TR.find(x => x[0] === k); return `<a class="tcard c${[[0, 1, 2], [4, 3, 0, 2], [1, 4]][j][i]}" style="text-decoration:none;animation-delay:${(j * 3 + i) * 35}ms" href="#treino-${k}"><h2>${t}</h2><p>${f()}</p>${ic(p, 'art')}</a>`; }).join('')}</div>`).join('')}</section>`);
+  const n = done7(); shell(`<section class="band"><div class="stackv" style="margin-bottom:26px"><h1>O que vamos treinar?</h1><p class="soft">${n ? `Você completou ${plural(n, 'exercício', 'exercícios')} nos últimos 7 dias.` : 'Dez minutos por dia rendem mais do que uma hora no domingo.'}</p></div>${SRV ? `<a class="pdc" href="#problema">${ic('wn')}<span><b>Problema do dia</b><small>${(ON.st?.dia || diaLocal()).feito ? 'Feito! Veja como a turma foi' : 'O mesmo para você e seus amigos'}</small></span></a>` : ''}${GRUPOS.map(([n, ks], j) => `<h2 class="gt">${n}</h2><div class="tr5 n${ks.length}">${ks.map((k, i) => { const [, t, p, f] = TR.find(x => x[0] === k); return `<a class="tcard c${[[0, 1, 2], [4, 3, 0, 2], [1, 4]][j][i]}" style="text-decoration:none;animation-delay:${(j * 3 + i) * 35}ms" href="#treino-${k}"><h2>${t}</h2><p>${f()}</p>${ic(p, 'art')}</a>`; }).join('')}</div>`).join('')}</section>`);
 }
 function drill(title, sub) { cleanup?.(); cleanup = null; shell(`<section class="band">${tmenu()}<div class="stackv cab" style="gap:6px;margin:20px 0 24px"><h1>${title}</h1><p class="soft">${sub}</p></div><div class="play"><div id="b"></div><div class="stackv" id="side"></div></div></section>`); const c = $('.tmenu [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 60; scrollTo(0, 0); }
 const note = (c, t, s = '') => (c && som(c === 'ok' ? 'certo' : 'errado'), `<div class="note ${c}" role="status"><b>${t}</b>${s ? `<p>${s}</p>` : ''}</div>`);

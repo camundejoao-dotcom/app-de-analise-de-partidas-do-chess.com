@@ -1,6 +1,6 @@
 # Lance a Lance
 
-Relatório e treino de xadrez a partir das partidas públicas do Chess.com. Roda inteiro no navegador, sem servidor nem chave.
+Xadrez com a sua turma: partidas online, grupos, torneios, problema do dia, bots e treinos, além do relatório das partidas públicas do Chess.com. A análise roda no aparelho; a parte social usa o servidor em `servidor/`.
 
 - `npm install && npm run build`: gera `dist/index.html`, o aplicativo em um arquivo só. Abra com dois cliques ou publique em qualquer hospedagem estática. A pasta `dist` não fica no repositório.
 - O código fica em `src/`. Gere de novo depois de mudar algo.
