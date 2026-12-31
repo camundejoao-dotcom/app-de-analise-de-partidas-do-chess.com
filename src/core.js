@@ -143,16 +143,17 @@ const THEMES = {
   plano: ['Perdeu a posição', 'Nada foi capturado, mas a posição piorou bastante.']
 };
 
-async function analyseGame(g, evalFen, onPly) {
+async function analyseGame(g, evalFen, onPly, junto) {
   const ch = new Chess(); ch.loadPgn(g.pgn);
   const H = ch.history({ verbose: true }), clk = [...g.pgn.matchAll(/%clk (\d+):(\d+):([\d.]+)/g)].map(m => m[1] * 3600 + m[2] * 60 + +m[3]);
   const inc = +(tag(g.pgn, 'TimeControl').split('+')[1] || 0), start = parseInt(tag(g.pgn, 'TimeControl')) || 0, timed = clk.length >= H.length - 1 && g.cls !== 'daily';
   const fens = [...H.map(m => m.before), H[H.length - 1].after], E = [], W = [];
+  const mede = f => { const c = new Chess(f); return c.isCheckmate() ? { mate: -1, pv: [] } : c.isStalemate() || c.isInsufficientMaterial() ? { cp: 0, pv: [] } : evalFen(f); };
+  let k = 0; const todas = junto && await Promise.all(fens.map(async f => { const e = await mede(f); onPly && onPly(++k / fens.length); return e; })); // junto: todas as posições de uma vez, em vários motores
   for (let i = 0; i < fens.length; i++) {
-    const c = new Chess(fens[i]), t = c.turn();
-    let e = c.isCheckmate() ? { mate: -1, pv: [] } : c.isStalemate() || c.isInsufficientMaterial() ? { cp: 0, pv: [] } : await evalFen(fens[i]);
+    const c = new Chess(fens[i]), t = c.turn(), e = todas ? todas[i] : await mede(fens[i]);
     E.push(e); const w = c.isCheckmate() ? 0 : winP(e); W.push(Math.round(t === g.me ? w : 100 - w));
-    onPly && onPly(i / fens.length);
+    if (!junto && onPly) onPly(i / fens.length);
   }
   const ph = { o: [0, 0], m: [0, 0], e: [0, 0] }, mist = []; let tot = 0, n = 0, fast = 0, nTimed = 0;
   for (let i = 0; i < H.length; i++) {

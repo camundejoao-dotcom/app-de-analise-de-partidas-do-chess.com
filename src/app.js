@@ -23,6 +23,10 @@ function engines() {
 }
 const evalFast = (fen, nodes = 150000) => { const p = engines(); return p.reduce((a, b) => b.load < a.load ? b : a).go(fen, 'nodes ' + nodes, null, true); };
 
+// avaliação guardada: serve para adiantar a análise de uma partida enquanto ela acontece
+const AV = new Map(), avalia = (fen, ja = true) => { if (!AV.has(fen)) { if (AV.size > 900) AV.clear(); const p = engines(); AV.set(fen, p.reduce((a, b) => b.load < a.load ? b : a).go(fen, 'nodes 40000', null, ja)); } return AV.get(fen); };
+const adianta = fen => { try { avalia(fen, false); } catch {} };
+
 // ---------- estado ----------
 const S = { user: null, demo: false, all: [], an: new Map(), cls: 'all', per: 'all', run: null, view: 'inicio' };
 let games = [], byId = new Map(), st, sm, dg;

@@ -105,3 +105,4 @@ header.top{padding-top:0;min-height:0}header.top .brand,header.top .who{display:
 .v-erros .pg .play .chips{order:2;margin:0 -16px!important;padding:3px 16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.v-erros .pg .play .chips>*{flex:none}.v-erros .pg #d{order:3}.v-erros .pg .play>div>.row{order:4}
 }
 @media(max-width:820px){.foco .pg .row{gap:8px}.foco .pg .row .btn{padding-inline:14px}}
+.whof .who{max-width:none;white-space:normal;text-align:left}
