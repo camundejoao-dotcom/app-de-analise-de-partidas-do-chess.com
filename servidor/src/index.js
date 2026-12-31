@@ -5,10 +5,15 @@ import { Chess } from 'chess.js';
 
 const PACOTE = 'https://raw.githubusercontent.com/camundejoao-dotcom/app-de-analise-de-partidas-do-chess.com/download/';
 
+const CERT = '5ed6eb9cdd114bd029f7779dfe7664143975b7e8e32fdbf35b5090cae480b5e3'.toUpperCase().match(/../g).join(':');
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (u.pathname === '/ws') return req.headers.get('Upgrade') === 'websocket' ? env.SALA.get(env.SALA.idFromName('sala')).fetch(req) : new Response('websocket', { status: 426 });
+    if (u.pathname === '/avisos' && req.method === 'POST') return env.SALA.get(env.SALA.idFromName('sala')).fetch(req);
+    // Prova ao Android que os links /j/CODIGO podem abrir direto no app.
+    if (u.pathname === '/.well-known/assetlinks.json') return Response.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'br.lancealance.app', sha256_cert_fingerprints: [CERT] } }]);
     if (u.pathname === '/saude') return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*' } });
     // Qualquer outro endereço (/, /j/CODIGO) abre o próprio app, sempre na versão publicada.
     if (u.pathname !== '/' && !/^\/j\/[A-Z0-9]{6}$/i.test(u.pathname)) return new Response('Página não encontrada', { status: 404 });
@@ -49,7 +54,16 @@ export class Sala extends DurableObject {
   q(s, ...a) { return this.sql.exec(s, ...a).toArray(); }
   um(s, ...a) { return this.q(s, ...a)[0]; }
 
+  // Consulta do app fechado: uma linha por aviso, "chave<TAB>título<TAB>texto". Não conta como estar online.
+  async avisos(req) {
+    if (!this.limite('v' + (req.headers.get('CF-Connecting-IP') || 'local'), 300, MIN)) return new Response('', { status: 429 });
+    const s = this.um('SELECT uid FROM s WHERE h=?', await sha((req.headers.get('Authorization') || '').replace(/^Bearer /, ''))); if (!s) return new Response('', { status: 401 });
+    const l = this.q('SELECT * FROM g WHERE st=0 AND alvo=? AND criado>?', s.uid, Date.now() - DIA).map(g => { const [b, i] = this.tc(g).split('+'); return `g${g.id}\t${this.pessoa(g.dono).nome} desafiou você\tPartida de ${b} min${+i ? ` + ${i} s por lance` : ''}. Toque para jogar.`; });
+    for (const r of this.q('SELECT de FROM a WHERE para=? AND ok=0 LIMIT 5', s.uid)) l.push(`a${r.de}\t${this.pessoa(r.de).nome} quer ser seu amigo\tToque para responder.`);
+    return new Response(l.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
   async fetch(req) {
+    if (new URL(req.url).pathname === '/avisos') return this.avisos(req);
     const [c, s] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(s); s.serializeAttachment({ ip: req.headers.get('CF-Connecting-IP') || 'local', t: Date.now() });
     return new Response(null, { status: 101, webSocket: c });
@@ -104,7 +118,9 @@ export class Sala extends DurableObject {
   }
   comeca(g, uid) {
     if (this.jogo(uid)) erro('Termine sua partida atual primeiro.'); if (this.jogo(g.dono)) erro('Essa pessoa já está em outra partida.');
-    if (!this.online(g.dono)) erro('Quem desafiou não está com o app aberto agora. Avise e tente de novo.');
+    if (!this.online(g.dono)) { // quem desafiou saiu: o convite volta para essa pessoa, que recebe o aviso
+      this.q('DELETE FROM g WHERE id=? OR (st=0 AND dono=? AND alvo=?)', g.id, uid, g.dono); this.novo(uid, { tempo: this.tc(g), cor: g.cor === 'w' ? 'b' : g.cor === 'b' ? 'w' : '' }, g.dono); this.lista(uid); return { espera: this.pessoa(g.dono).nome };
+    }
     const dono = g.cor || (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'w' : 'b'), w = dono === 'w' ? g.dono : uid, b = dono === 'w' ? uid : g.dono;
     this.q('UPDATE g SET st=1,w=?,b=?,tw=base,tb=base,ult=?,criado=? WHERE id=?', w, b, Date.now(), Date.now(), g.id);
     // os outros convites destes dois perdem a validade

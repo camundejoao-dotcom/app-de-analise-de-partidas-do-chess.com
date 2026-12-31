@@ -13,7 +13,7 @@ window.lalUpdate = (nome, nota, link) => {
   e.innerHTML = `<p><b>${link ? 'Há um aplicativo novo para baixar' : 'O app foi atualizado'}</b><br>${h(nota || 'Versão ' + nome)}${link ? '' : ' Reinicie para usar.'}</p><div class="row">${link ? `<a class="btn" style="text-decoration:none" href="${h(link)}">Baixar</a>` : '<button class="btn" id="updgo">Reiniciar agora</button>'}<button class="btn o" id="updno">Depois</button></div>`;
   document.body.append(e); $('#updno').onclick = () => e.remove(); if (!link) $('#updgo').onclick = () => location.reload();
 };
-const salvo = store.get('user'); if (COD) location.hash = 'jogar';
+const salvo = store.get('user'); if (location.search) history.replaceState(null, '', location.pathname + location.hash); if (COD) location.hash = 'jogar';
 route(); liga();
 if (salvo && location.hash !== '#inicio' && !COD) loadUser(salvo);
 window.lalOk = true; // o app Android só mantém uma atualização que chega até aqui

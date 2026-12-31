@@ -26,6 +26,7 @@ public class Main extends Activity {
     long checked;
     boolean checking, usingUpdate;
     String notice;
+    static volatile boolean aberto; // na tela agora
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -41,6 +42,7 @@ public class Main extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        web.addJavascriptInterface(new Ponte(this), "LalApp"); // só a página do próprio app é aberta aqui
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!HOST.equals(r.getUrl().getHost())) return null;
@@ -78,11 +80,29 @@ public class Main extends Activity {
             }
         });
         setContentView(web);
-        if (b == null || web.restoreState(b) == null) web.loadUrl(HOME);
+        if (b == null || web.restoreState(b) == null) web.loadUrl(HOME + destino(getIntent()));
     }
+    /** Toque na notificação ou em um link de desafio. */
+    static String destino(Intent i) {
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return "";
+        Uri u = i.getData();
+        String c = u == null || u.getPath() == null ? "" : u.getPath().replaceFirst("^/j/", "");
+        if (c.matches("[A-Za-z0-9]{6}")) return "?j=" + c + "#jogar";
+        return i.getBooleanExtra("jogar", false) ? "#jogar" : "";
+    }
+    void abre(Intent i) {
+        String d = destino(i);
+        if (d.startsWith("?")) web.loadUrl(HOME + d);
+        else if (d.length() > 0) web.evaluateJavascript("if(location.hash!=='#jogar-partida')location.hash='jogar'", null);
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); abre(i); }
+    @Override protected void onPause() { aberto = false; super.onPause(); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == 2) web.evaluateJavascript("window.lalAvisos&&lalAvisos()", null); }
     /** Procura versão nova ao abrir o app, no máximo uma vez por hora. */
     @Override protected void onResume() {
         super.onResume();
+        aberto = true; Avisos.limpa(this);
+        web.evaluateJavascript("window.lalAvisos&&LalApp.avisos()==='sim'&&document.querySelector('#avz')&&lalAvisos()", null);
         long now = System.currentTimeMillis();
         if (up == null || checking || now - checked < 3600000L) return;
         checking = true;

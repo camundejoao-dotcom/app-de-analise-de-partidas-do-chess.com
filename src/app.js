@@ -4,7 +4,7 @@ const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&
 const app = $('#app'), cap = s => s[0].toUpperCase() + s.slice(1), ic = (p, c = '') => `<i class="p-${p} ${c}" aria-hidden="true"></i>`;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lal-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lal-' + k, JSON.stringify(v)); } catch {} } };
 // Endereço do servidor de partidas; quando o próprio servidor entrega a página, é ele mesmo.
-const SRV = SERVIDOR || (/\.workers\.dev$/.test(location.hostname) ? location.origin : ''), COD = (location.pathname.match(/^\/j\/([a-z0-9]{6})$/i) || [])[1];
+const SRV = SERVIDOR || (/\.workers\.dev$/.test(location.hostname) ? location.origin : ''), COD = (location.pathname.match(/^\/j\/([a-z0-9]{6})$/i) || location.search.match(/^\?j=([a-z0-9]{6})$/i) || [])[1];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const CLS = { rapid: 'Rápidas', blitz: 'Blitz', bullet: 'Bullet', daily: 'Diárias' };
 
