@@ -248,16 +248,34 @@ function looseTarget(fen) {
 
 // Protocolo UCI sobre qualquer transporte
 function uciEngine(send) {
-  let cur = null, info = {}; const q = [];
-  const next = () => { if (cur || !q.length) return; cur = q.shift(); info = {}; for (const o of cur.opts || []) send('setoption name ' + o); send('position fen ' + cur.fen); send('go ' + cur.go); };
+  let cur = null, info = {}, L = [], mpv = 1; const q = [];
+  const next = () => { if (cur || !q.length) return; cur = q.shift(); info = {}; L = []; if ((cur.mpv || 1) !== mpv) send('setoption name MultiPV value ' + (mpv = cur.mpv || 1)); for (const o of cur.opts || []) send('setoption name ' + o); send('position fen ' + cur.fen); send('go ' + cur.go); };
   return {
     line(s) {
       if (!cur) return;
-      if (s.startsWith('info') && s.includes(' pv ')) { const m = s.match(/score (cp|mate) (-?\d+)/), pv = s.split(' pv ')[1].trim().split(' '); if (m && !/(upper|lower)bound/.test(s)) info = { [m[1]]: +m[2], pv }; }
-      else if (s.startsWith('bestmove')) { const b = s.split(' ')[1], c = cur, r = { cp: 0, ...info }; if (info.mate != null) delete r.cp; r.best = b; r.pv = info.pv || (b && b !== '(none)' ? [b] : []); cur = null; c.ok(r); next(); }
+      if (s.startsWith('info') && s.includes(' pv ')) { const m = s.match(/score (cp|mate) (-?\d+)/), pv = s.split(' pv ')[1].trim().split(' '); if (m && !/(upper|lower)bound/.test(s)) { const k = +(s.match(/ multipv (\d+)/) || [0, 1])[1], x = { [m[1]]: +m[2], pv }; L[k - 1] = x; if (k === 1) info = x; } }
+      else if (s.startsWith('bestmove')) { const b = s.split(' ')[1], c = cur, r = { cp: 0, ...info }; if (info.mate != null) delete r.cp; r.best = b; r.lines = L.filter(Boolean); r.pv = info.pv || (b && b !== '(none)' ? [b] : []); cur = null; c.ok(r); next(); }
     },
-    go: (fen, go, opts, first) => new Promise(ok => { q[first ? 'unshift' : 'push']({ fen, go, opts, ok }); next(); }),
+    go: (fen, go, opts, first, mpv) => new Promise(ok => { q[first ? 'unshift' : 'push']({ fen, go, opts, ok, mpv }); next(); }),
     get load() { return q.length + (cur ? 1 : 0); }
   };
 }
-if (typeof module !== 'undefined') module.exports = { LINES, readGame, pgnToJson, stats, analyseGame, summary, diagnose, explain, looseTarget, uciEngine, openingName, cleanMoves, say, mvInfo, winP };
+// ---------- bots ----------
+// d: profundidade; n: limite de posições; e: erro de avaliação (centésimos de peão); x: chance de jogar sem olhar
+const BOTS = [
+  { nome: 'Pipoca', nivel: 'Primeiros passos', p: 'wp', c: 1, d: 1, n: 2000, e: 400, x: 0.34, bio: 'Acabou de aprender como as peças andam. Entrega muita coisa.', oi: 'Oba, vamos jogar!' },
+  { nome: 'Tico', nivel: 'Iniciante', p: 'bp', c: 2, d: 1, n: 2500, e: 285, x: 0.24, bio: 'Adora atacar e esquece de olhar o que ficou solto.', oi: 'Vou direto no seu rei!' },
+  { nome: 'Jade', nivel: 'Básico', p: 'wn', c: 0, d: 2, n: 4000, e: 215, x: 0.17, bio: 'Já protege as peças, mas ainda cai em garfos.', oi: 'Boa partida!' },
+  { nome: 'Bento', nivel: 'Intermediário', p: 'bn', c: 3, d: 2, n: 6000, e: 155, x: 0.11, bio: 'Joga com calma e aproveita peça solta.', oi: 'Sem pressa. Pense bem.' },
+  { nome: 'Lia', nivel: 'Bom jogador', p: 'wb', c: 4, d: 3, n: 10000, e: 110, x: 0.065, bio: 'Enxerga táticas curtas e raramente entrega peça.', oi: 'Cuidado com as diagonais.' },
+  { nome: 'Otto', nivel: 'Avançado', p: 'br', c: 0, d: 4, n: 18000, e: 72, x: 0.03, bio: 'Sólido. Você vai precisar de um plano.', oi: 'Mostre o que sabe.' },
+  { nome: 'Vera', nivel: 'Muito forte', p: 'wq', c: 2, d: 5, n: 30000, e: 50, x: 0.014, bio: 'Pune quase todo erro.', oi: 'Um erro basta.' },
+  { nome: 'Sálvio', nivel: 'Força máxima', p: 'bk', c: 1, d: 0, n: 500000, e: 0, x: 0, bio: 'O motor com tudo que o seu aparelho aguenta. Quase imbatível.', oi: 'Boa sorte.' }
+];
+const botGo = (b, ply) => b.e ? [`${b.d ? `depth ${b.d} ` : ''}nodes ${b.n}`, b.e > 40 ? 60 : 10] : [`nodes ${b.n}`, ply < 8 ? 4 : 1];
+function botMove(b, r, legais, ply, rnd = Math.random) {
+  if (b.x && rnd() < b.x) return legais[Math.floor(rnd() * legais.length)];
+  const e = b.e || (ply < 8 ? 14 : 0), g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()), v = l => l.mate != null ? (l.mate > 0 ? 3000 - l.mate * 20 : -3000 - l.mate * 20) : Math.max(-2000, Math.min(2000, l.cp));
+  let best = r.best, top = -1e9; for (const l of r.lines || []) { const s = v(l) + e * g(); if (l.pv[0] && s > top) { top = s; best = l.pv[0]; } } return legais.includes(best) ? best : legais[0];
+}
+if (typeof module !== 'undefined') module.exports = { BOTS, botGo, botMove, LINES, readGame, pgnToJson, stats, analyseGame, summary, diagnose, explain, looseTarget, uciEngine, openingName, cleanMoves, say, mvInfo, winP };

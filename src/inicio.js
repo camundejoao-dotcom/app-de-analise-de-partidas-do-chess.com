@@ -2,7 +2,7 @@
 function route(keep) {
   cleanup && cleanup(); cleanup = null; ro?.disconnect(); let v = location.hash.slice(1) || 'inicio';
   if (v === 'inicio' || (!S.user && v.split('-')[0] !== 'jogar')) { S.view = 'inicio'; home(); return scrollTo(0, 0); }
-  const [a, b] = v.split('-'); if (!NAV.some(n => n[0] === a)) return void (location.hash = 'resumo'); S.view = a;
+  const [a, b] = v.split('-'); if (a !== 'jogar' && !NAV.some(n => n[0] === a)) return void (location.hash = 'resumo'); S.view = a;
   ({ resumo: renderReport, aberturas: openings, erros: errors, partidas: gamesView, treino: () => (DR[b] || train)(), plano: plan, jogar: () => jogar(b) })[a](); if (keep !== true) scrollTo(0, 0);
 }
 addEventListener('hashchange', () => route());

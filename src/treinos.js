@@ -52,7 +52,7 @@ const DICA = { mix: 'Procure xeques, capturas e ameaças, nesta ordem.', mateIn1
 function tTaticas() {
   drill('Táticas', 'Problemas de partidas reais, do banco gratuito do Lichess.'); let morto = false; cleanup = () => morto = true;
   const cfg = store.get('tat', { tema: 'mix', nivel: 'easier', n: 0, rec: 0 }), bd = new Board($('#b')), side = $('#side'); let fila = [], seq = 0, vez = 0;
-  $('.play').insertAdjacentHTML('beforebegin', `<div class="stackv" style="margin-bottom:22px;gap:10px"><div class="tmenu" id="tm">${TEMAS.map(([k, t]) => `<button class="chip" data-tm="${k}">${t}</button>`).join('')}</div><div class="chips">${[['easiest', 'Iniciante'], ['easier', 'Fácil'], ['normal', 'Médio'], ['harder', 'Difícil']].map(([k, t]) => `<button class="chip" data-nv="${k}">${t}</button>`).join('')}</div></div>`);
+  $('.play').insertAdjacentHTML('beforebegin', `<div class="stackv filt" style="margin-bottom:22px;gap:10px"><div class="tmenu" id="tm">${TEMAS.map(([k, t]) => `<button class="chip" data-tm="${k}">${t}</button>`).join('')}</div><div class="chips">${[['easiest', 'Iniciante'], ['easier', 'Fácil'], ['normal', 'Médio'], ['harder', 'Difícil']].map(([k, t]) => `<button class="chip" data-nv="${k}">${t}</button>`).join('')}</div></div>`);
   const pinta = () => { $$('[data-tm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tm === cfg.tema)); $$('[data-nv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.nv === cfg.nivel)); };
   $$('[data-tm],[data-nv]').forEach(b => b.onclick = () => { if (b.dataset.tm) cfg.tema = b.dataset.tm; else cfg.nivel = b.dataset.nv; store.set('tat', cfg); fila = []; pinta(); prox(); }); pinta();
   const prox = async () => {
