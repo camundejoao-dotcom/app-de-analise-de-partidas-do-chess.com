@@ -114,8 +114,8 @@ export class Sala extends DurableObject {
   viva(id) { let v = this.vivos.get(id); if (!v) { const g = this.um('SELECT * FROM g WHERE id=?', id); if (!g) erro('Partida não encontrada.'); const c = new Chess(); for (const l of g.lances.split(' ').filter(Boolean)) c.move({ from: l.slice(0, 2), to: l.slice(2, 4), promotion: l[4] }); v = { g, c }; if (g.st === 1) this.vivos.set(id, v); } return v; }
   minha(id, uid) { const v = this.viva(+id); if (v.g.w !== uid && v.g.b !== uid) erro('Esta partida não é sua.'); return v; }
   foto(g) {
-    const n = g.lances ? g.lances.split(' ').length : 0, gasto = g.st === 1 && n >= 2 ? Date.now() - g.ult : 0, t = { w: g.tw, b: g.tb }; t[n % 2 ? 'b' : 'w'] -= gasto;
-    return { id: g.id, w: this.pessoa(g.w), b: this.pessoa(g.b), base: g.base, inc: g.inc, lances: g.lances, tw: Math.max(0, t.w), tb: Math.max(0, t.b), st: g.st, res: g.res, como: g.como, oferta: g.oferta, chat: JSON.parse(g.chat), dp: g.dp, criado: g.criado };
+    const n = g.lances ? g.lances.split(' ').length : 0, agora = Date.now(), gasto = g.st === 1 && n >= 1 ? agora - g.ult : 0, t = { w: g.tw, b: g.tb }; t[n % 2 ? 'b' : 'w'] -= gasto;
+    return { id: g.id, w: this.pessoa(g.w), b: this.pessoa(g.b), base: g.base, inc: g.inc, lances: g.lances, tw: Math.max(0, t.w), tb: Math.max(0, t.b), em: agora, st: g.st, res: g.res, como: g.como, oferta: g.oferta, chat: JSON.parse(g.chat), dp: g.dp, criado: g.criado };
   }
   solta(id) { const { g } = this.viva(id), m = { t: 'jogo', g: this.foto(g) }; this.manda(g.w, m); this.manda(g.b, m); }
   grava(g) { this.q('UPDATE g SET lances=?,tw=?,tb=?,ult=?,oferta=?,chat=? WHERE id=?', g.lances, g.tw, g.tb, g.ult, g.oferta, g.chat, g.id); }
@@ -145,10 +145,11 @@ export class Sala extends DurableObject {
 const NOME = /^[A-Za-z0-9_]{3,16}$/, acao = (f, livre) => Object.assign(f, { livre });
 const amigoDe = (s, uid, id) => { if (!s.amigos(uid).includes(+id)) erro('Vocês ainda não são amigos.'); };
 const ACOES = {
+  hora: acao(() => Date.now(), 1),
   criar: acao(async function (m, _, ws, at) {
     const nome = String(m.nome || '').trim(), senha = String(m.senha || ''); if (!NOME.test(nome)) erro('O nome precisa ter de 3 a 16 letras, números ou _, sem espaço nem acento.'); if (senha.length < 6 || senha.length > 100) erro('A senha precisa ter pelo menos 6 caracteres.');
     if (this.um('SELECT 1 FROM u WHERE chave=?', nome.toLowerCase())) erro('Esse nome já existe. Escolha outro.');
-    if (at.ip !== 'local' && !this.limite('c' + at.ip, 6, 36e5)) erro('Muitas contas criadas nesta rede. Tente daqui a uma hora.');
+    if (at.ip !== 'local' && !this.limite('c' + at.ip, 30, 36e5)) erro('Muitas contas criadas nesta rede. Tente daqui a uma hora.');
     const sal = rnd(16), hash = await senhaHash(senha, sal); if (this.um('SELECT 1 FROM u WHERE chave=?', nome.toLowerCase())) erro('Esse nome já existe. Escolha outro.');
     return this.abre(this.um('INSERT INTO u(nome,chave,sal,hash,criado) VALUES(?,?,?,?,?) RETURNING id', nome, nome.toLowerCase(), sal, hash, Date.now()).id, ws);
   }, 1),
@@ -188,9 +189,9 @@ const ACOES = {
   lance(m, uid) {
     const v = this.minha(m.g, uid), { g, c } = v; if (g.st !== 1 || this.esgotou(v)) erro('A partida já terminou.'); const n = c.history().length, eu = g.w === uid ? 'w' : 'b';
     if (m.n !== n || c.turn() !== eu) erro('Não é sua vez.'); let l; try { l = c.move({ from: String(m.u).slice(0, 2), to: String(m.u).slice(2, 4), promotion: String(m.u)[4] }); } catch { erro('Lance inválido.'); }
-    const t = Date.now(); if (n >= 2) { const k = eu === 'w' ? 'tw' : 'tb'; g[k] = Math.max(1, g[k] - (t - g.ult)) + g.inc; } g.ult = t; g.lances += (g.lances ? ' ' : '') + l.lan; if (g.oferta && g.oferta !== uid) g.oferta = null;
+    const t = Date.now(); if (n >= 1) { const k = eu === 'w' ? 'tw' : 'tb'; g[k] = Math.max(1, g[k] - (t - g.ult)) + g.inc; } g.ult = t; g.lances += (g.lances ? ' ' : '') + l.lan; if (g.oferta && g.oferta !== uid) g.oferta = null;
     if (c.isGameOver()) return void this.fim(g, c.isCheckmate() ? eu : '=', c.isCheckmate() ? 'xeque-mate' : c.isStalemate() ? 'rei afogado' : c.isThreefoldRepetition() ? 'repetição' : c.isInsufficientMaterial() ? 'falta de peças' : 'regra dos 50 lances');
-    this.grava(g); const x = { t: 'lance', g: g.id, n, u: l.lan, tw: g.tw, tb: g.tb, oferta: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); this.relogio();
+    this.grava(g); const x = { t: 'lance', g: g.id, n, u: l.lan, tw: g.tw, tb: g.tb, em: g.ult, oferta: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); this.relogio();
   },
   desistir(m, uid) { const v = this.minha(m.g, uid), { g, c } = v; if (g.st !== 1 || this.esgotou(v)) return; c.history().length < 2 ? this.fim(g, 'x', 'partida cancelada no início') : this.fim(g, g.w === uid ? 'b' : 'w', 'desistência'); },
   empate(m, uid) { const v = this.minha(m.g, uid), { g, c } = v; if (g.st !== 1 || this.esgotou(v)) return; if (m.nao) { if (g.oferta !== uid) g.oferta = null; } else if (g.oferta && g.oferta !== uid) return void this.fim(g, '=', 'acordo'); else { if (c.history().length < 2) erro('Jogue pelo menos um lance antes.'); if (!this.limite('o' + uid + g.id, 3, 2 * MIN)) erro('Você já propôs empate há pouco.'); g.oferta = uid; } this.grava(g); const x = { t: 'oferta', g: g.id, de: g.oferta }; this.manda(g.w, x); this.manda(g.b, x); },

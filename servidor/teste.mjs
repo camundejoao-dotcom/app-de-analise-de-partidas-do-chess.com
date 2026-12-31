@@ -12,7 +12,7 @@ await ok(a.p('desafiar', { uid: B.eu.id, tempo: '3+2', cor: 'w' })); await z(60)
 const { jogo } = await ok(b.p('jogar', { cod: cv.cod })); await z(60); assert.equal(a.ult('jogo').g.w.id, A.eu.id);
 await falha(b.p('lance', { g: jogo, n: 0, u: 'e7e5' }), /vez/); await falha(a.p('lance', { g: jogo, n: 0, u: 'e2e5' }), /inválido/); await falha(c.p('lance', { g: jogo, n: 0, u: 'e2e4' }), /sua/); await falha(c.p('ver', { g: jogo }), /sua/);
 const L = async (p, n, u) => { const t = performance.now(); await ok(p.p('lance', { g: jogo, n, u })); return performance.now() - t; }; const ms = [];
-ms.push(await L(a, 0, 'e2e4'), await L(b, 1, 'e7e5'), await L(a, 2, 'd1h5')); await z(300); ms.push(await L(b, 3, 'b8c6')); const t = b.ult('lance').tb; assert(t > 180000 && t < 181800, 'relógio ' + t);
+ms.push(await L(a, 0, 'e2e4'), await L(b, 1, 'e7e5'), await L(a, 2, 'd1h5')); await z(300); ms.push(await L(b, 3, 'b8c6')); const t = b.ult('lance').tb; assert(t > 182500 && t < 183800, 'relógio ' + t); const hs = (await ok(a.p('hora'))); assert(Math.abs(hs - b.ult('lance').em) < 5000, 'hora do servidor');
 await ok(a.p('chat', { g: jogo, txt: 'Boa <b>sorte</b>!' })); await z(40); assert.equal(b.ult('chat').m[1], 'Boa <b>sorte</b>!'); await ok(b.p('empate', { g: jogo })); await z(30); assert.equal(a.ult('oferta').de, B.eu.id); await ok(a.p('empate', { g: jogo, nao: 1 }));
 // queda e volta no meio da partida
 a.w.close(); await z(250); assert.equal(b.ult('conexao').on, false); assert.equal(b.ult('estado').amigos[0].on, false); const a2 = await P(), R = await ok(a2.p('token', { tok: A.tok })); assert.equal(R.jogo, jogo); assert.equal((await ok(a2.p('ver', { g: jogo }))).lances.split(' ').length, 4); await z(60); assert.equal(b.ult('conexao').on, true);
