@@ -33,7 +33,7 @@ public class Avisos extends JobService {
             b = new Notification.Builder(c, CANAL);
         } else b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         Intent i = new Intent(c, Main.class).putExtra("jogar", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        nm(c).notify(chave, 1, b.setSmallIcon(R.drawable.aviso).setColor(0xff0c5257).setContentTitle(titulo).setContentText(texto).setAutoCancel(true)
+        nm(c).notify(chave, 1, b.setSmallIcon(R.drawable.aviso).setColor(0xffa62a45).setContentTitle(titulo).setContentText(texto).setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
     }
     static void limpa(Context c) { nm(c).cancelAll(); }

@@ -36,7 +36,7 @@ public class Main extends Activity {
                 CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(p.signatures[0].toByteArray())).getPublicKey());
         } catch (Exception e) { up = null; }
         web = new WebView(this);
-        web.setBackgroundColor(0xff0c5257);
+        web.setBackgroundColor(0xff391c23);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

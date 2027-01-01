@@ -9,6 +9,7 @@ const I = (d, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" fill="none" 
 const IC = { som: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', mudo: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>', gira: '<path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v5h-5M4 21v-5h5"/>', bandeira: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>', meio: '<path d="M5 9h14M5 15h14"/>', volta: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', dica: '<path d="M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.500 14.500c-.7.6-1 1.200-1 2h-5c0-.8-.3-1.400-1-2z"/>', envia: '<path d="M4 12l16-8-6 16-3-6z"/>' };
 // Antes de encerrar a sessão no servidor, pergunta se outra aba ainda usa a mesma.
 const nativo = (f, ...a) => { try { return window.LalApp ? window.LalApp[f](...a) : ''; } catch { return ''; } }; // só existe no app Android
+nativo('barras', '#7a1a30', '#261317'); // barras do Android na cor do app
 window.lalAvisos = () => { if ($('#avz')) route(true); };
 const canal = window.BroadcastChannel ? new BroadcastChannel('lal') : null;
 if (canal) canal.onmessage = e => { if (e.data.usa && e.data.usa === ON.tok) canal.postMessage({ uso: ON.tok }); };

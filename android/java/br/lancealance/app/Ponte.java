@@ -18,6 +18,11 @@ public class Ponte {
     @JavascriptInterface public String avisos() { return Avisos.permitido(m) ? "sim" : "nao"; }
     /** Aviso na hora, enquanto o app ainda está vivo em segundo plano. */
     @JavascriptInterface public void avisa(String chave, String titulo, String texto) { if (!Main.aberto) Avisos.mostra(m, chave, titulo, texto); }
+    /** Cores das barras do Android, escolhidas pela página: mudar a cor do app não exige outro APK. */
+    @JavascriptInterface public void barras(final String cima, final String baixo) {
+        if (cima == null || baixo == null || !cima.matches("#[0-9a-f]{6}") || !baixo.matches("#[0-9a-f]{6}")) return;
+        m.runOnUiThread(new Runnable() { @Override public void run() { m.getWindow().setStatusBarColor(android.graphics.Color.parseColor(cima)); m.getWindow().setNavigationBarColor(android.graphics.Color.parseColor(baixo)); } });
+    }
     @JavascriptInterface public void pede() {
         m.runOnUiThread(new Runnable() { @Override public void run() {
             SharedPreferences p = Avisos.prefs(m);
