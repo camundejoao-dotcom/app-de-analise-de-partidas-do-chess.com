@@ -7,7 +7,7 @@ const selo = k => { const [c, d] = SELO[k]; return `<svg class="selo" viewBox="0
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 class Board {
   constructor(el, o = {}) {
-    this.el = el; this.o = { fen: START, flip: false, marks: {}, arrows: [], ...o }; this.sel = null; this.pm = null; this.nt = { s: {}, a: {} }; el.classList.add('board'); let dir = null;
+    this.el = el; this.o = { fen: START, flip: false, marks: {}, arrows: [], ...o }; this.sel = null; this.pm = null; this.vai = []; this.nt = { s: {}, a: {} }; el.classList.add('board'); let dir = null;
     const casa = e => { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq'); return t && el.contains(t) ? t.dataset.s : null; };
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('pointerdown', e => {
@@ -18,8 +18,8 @@ class Board {
     const mv = e => { const d = this.arr; if (!d || !d.el) return; if (!d.mv && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return; d.mv = 1; d.px = e.clientX; d.py = e.clientY; this.segue(); const s = casa(e); if (s !== d.sob) { $('.sob', el)?.classList.remove('sob'); d.sob = s; if (s) $(`[data-s=${s}]`, el).classList.add('sob'); } };
     const up = e => {
       if (e.button === 2 && dir) { const a = dir, b = casa(e); dir = null; if (!b) return; if (a === b) this.nt.s[a] = !this.nt.s[a] || undefined; else this.nt.a[a + b] = !this.nt.a[a + b] || undefined; for (const k of ['s', 'a']) for (const i in this.nt[k]) if (!this.nt[k][i]) delete this.nt[k][i]; return this.draw(); }
-      const d = this.arr; if (!d) return; this.arr = null; if (!d.mv) return this.tap(d.s, d.was); el.classList.remove('leva'); const t = casa(e);
-      if (t && this.can(d.s, t)) { this.solto = t; this.go(d.s, t); } else { if (t && t !== d.s) this.proibido(); this.draw(); } };
+      const d = this.arr; if (!d) return; this.arr = null; if (!d.mv) return this.tap(d.s, d.was); el.classList.remove('leva'); const t = casa(e), ok = t && this.can(d.s, t), q = $(`[data-s=${ok ? t : d.s}]`, el).getBoundingClientRect(), u = d.el.getBoundingClientRect(), dx = (u.left + u.width / 2 - q.left - q.width / 2) / q.width, dy = (u.top + u.height / 2 - q.top - q.height / 2) / q.height;
+      if (ok) { this.solto = t; this.larga = [dx, dy]; this.go(d.s, t); this.larga = null; } else { if (t && t !== d.s) this.proibido(); const p = this.ch.get(d.s); if (p) this.parte(d.s, p.color + p.type, dx, dy, { solta: 1 }); this.draw(); } };
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (this.arr) { this.arr = null; this.sel = null; el.classList.remove('leva'); this.draw(); } });
     el.addEventListener('click', e => { if (e.detail === 0) { const b = e.target.closest('.sq'); if (b && this.live) this.tap(b.dataset.s, this.sel); } });
     this.set({});
@@ -35,16 +35,24 @@ class Board {
   can(a, b) { if (this.o.pre && !this.o.onMove) { const p = this.ch.get(a); return !!p && p.color === this.o.pre && alcanca(p.type, p.color, a, b); } return this.lm.some(m => m.from === a && m.to === b); }
   proibido() { if (!this.o.onMove) return; let x = false; try { x = this.ch.inCheck(); } catch {} if (!x) return; som('ilegal'); const k = this.ch.board().flat().find(p => p && p.type === 'k' && p.color === this.ch.turn()); setTimeout(() => $(`[data-s=${k.square}]`, this.el)?.classList.add('pisca')); }
   tap(s, was) { if (this.o.onSquare) return this.o.onSquare(s); if (was && this.can(was, s)) return this.go(was, s); if (was && was !== s && !this.mine(s)) this.proibido(); this.sel = this.mine(s) && was !== s ? s : null; this.draw(); }
-  // A peça desliza até a casa; a capturada só some quando ela chega.
+  // Cada movimento fica em this.vai até terminar. O tabuleiro é refeito a cada mudança (relógio, resposta, toque), e sem isso a peça pularia para o fim no meio do caminho.
+  parte(s, p, dx, dy, o = {}) { if (calmo()) return; const d = Math.hypot(dx, dy); if (d < .02) return; this.vai = this.vai.filter(v => v.s !== s); this.vai.push({ s, p, dx, dy, t0: performance.now(), ms: o.solta ? 130 + 25 * Math.min(d, 5) : 230 + 24 * Math.min(d, 6), ...o }); }
+  toca() {
+    const t = performance.now(); this.vai = this.vai.filter(v => { const p = this.ch.get(v.s); return t < v.t0 + v.ms && p && p.color + p.type === v.p; });
+    for (const v of this.vai) {
+      const i = $(`[data-s=${v.s}] i`, this.el); if (!i) continue; const sq = i.parentNode, anda = (e, k, o) => { const a = e.animate(k, { duration: v.ms, fill: 'backwards', ...o }); a.currentTime = t - v.t0; return a; }; sq.style.zIndex = v.solta ? 8 : 6;
+      if (v.come) { const g = document.createElement('i'); g.className = 'p-' + v.come; i.before(g); anda(g, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'none', offset: v.solta ? 0 : .45 }, { opacity: 0, transform: 'scale(.72)' }], { fill: 'both' }); }
+      anda(i, [{ transform: `translate(${v.dx * 100}%,${v.dy * 100}%)` }, { transform: 'none' }], { easing: v.solta ? 'cubic-bezier(.2,.8,.3,1)' : 'cubic-bezier(.3,.05,.15,1)' }).onfinish = () => { sq.style.zIndex = ''; };
+      anda(i, v.solta ? [{ scale: 1.15 }, { scale: 1 }] : [{ scale: 1 }, { scale: 1.09, offset: .35 }, { scale: 1 }], { easing: 'ease-out' });
+    }
+  }
   anima(F, R) {
     const now = {}, was = this.was, key = F, solto = this.solto; for (const r of this.ch.board()) for (const p of r) if (p) now[p.square] = p.color + p.type; this.was = now; this.solto = null;
-    if (!was || this.wasF !== key) return void (this.wasF = key); const came = Object.keys(now).filter(s => now[s] !== was[s]), gone = Object.keys(was).filter(s => now[s] !== was[s]); if (!came.length || came.length > 6) return;
-    const L = this.o.last, cap = Object.keys(was).length > Object.keys(now).length; if (!this.o.mudo) { let x = false; try { x = this.ch.inCheck(); } catch {} som(x ? 'xeque' : cap ? 'captura' : came.length === 2 && came.every(s => 'kr'.includes(now[s][1])) ? 'roque' : L && was[L[0]]?.[1] === 'p' && now[L[1]] && now[L[1]][1] !== 'p' ? 'promove' : 'lance'); } if (calmo()) return;
-    const w = this.el.clientWidth / 8; if (!w) return; const xy = s => [F.indexOf(s[0]) * w, R.indexOf(s[1]) * w], usado = new Set();
+    if (!was || this.wasF !== key) { this.vai = []; return void (this.wasF = key); } const came = Object.keys(now).filter(s => now[s] !== was[s]), gone = Object.keys(was).filter(s => now[s] !== was[s]); if (!came.length || came.length > 6) return;
+    const L = this.o.last, cap = Object.keys(was).length > Object.keys(now).length; if (!this.o.mudo) { let x = false; try { x = this.ch.inCheck(); } catch {} som(x ? 'xeque' : cap ? 'captura' : came.length === 2 && came.every(s => 'kr'.includes(now[s][1])) ? 'roque' : L && was[L[0]]?.[1] === 'p' && now[L[1]] && now[L[1]][1] !== 'p' ? 'promove' : 'lance'); } const usado = new Set(), larga = this.larga;
     for (const s of came) {
-      const from = L && L[1] === s && was[L[0]] ? L[0] : gone.find(g => was[g] === now[s] && !usado.has(g)), i = $(`[data-s=${s}] i`, this.el); if (!i || !from || solto === s) continue; usado.add(from);
-      const [a, b] = xy(from), [c, d] = xy(s), sq = i.parentNode; let g = null; if (was[s] && was[s] !== now[s]) { g = document.createElement('i'); g.className = 'p-' + was[s]; i.before(g); }
-      sq.style.zIndex = 6; i.animate([{ transform: `translate(${a - c}px,${b - d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.35,.05,.35,1)' }).onfinish = () => { sq.style.zIndex = ''; g?.remove(); };
+      const from = L && L[1] === s && was[L[0]] ? L[0] : gone.find(g => was[g] === now[s] && !usado.has(g)); if (!from) continue; usado.add(from); const come = was[s] && was[s] !== now[s] ? was[s] : null;
+      if (solto === s) { if (larga) this.parte(s, now[s], larga[0], larga[1], { come, solta: 1 }); } else this.parte(s, now[s], F.indexOf(from[0]) - F.indexOf(s[0]), R.indexOf(from[1]) - R.indexOf(s[1]), { come });
     }
   }
   promove(a, b, l) {
@@ -65,7 +73,7 @@ class Board {
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const s = F[f] + R[r], p = pm && s === pm[0] ? null : this.ch.get(pm && s === pm[1] ? pm[0] : s), c = ['sq', (r + f) % 2 ? 'd' : '']; if (this.nt.s[s]) c.push('nota'); else if (marks[s]) c.push(marks[s]); else if (pm && pm.includes(s)) c.push('pre'); else if (s === this.sel) c.push('sel'); else if (chk && p && p.type === 'k' && p.color === this.ch.turn()) c.push('chk'); else if (last && last.includes(s)) c.push('last'); if (this.sel && this.can(this.sel, s)) c.push('can', p ? 'has' : ''); if (live && !this.o.onSquare && p && this.mine(s)) c.push('pg');
       const name = (p ? PIECE[p.type] + (p.color === 'w' ? ' branco' : ' preto') + ' em ' : '') + s;
       x += `<${live ? 'button type="button"' : 'div'} class="${c.join(' ')}" data-s="${s}" ${live ? `aria-label="${this.o.blind ? 'casa' : name}"` : ''}>${p && !this.o.cego ? ic(p.color + p.type) : ''}${this.o.nocoord ? '' : (r === 7 ? `<b class="f">${F[f]}</b>` : '') + (f === 0 ? `<b class="r">${R[r]}</b>` : '')}${selos[s] ? selo(selos[s]) : ''}</${live ? 'button' : 'div'}>`; }
-    this.el.innerHTML = x + '<svg class="setas" viewBox="0 0 8 8" aria-hidden="true">' + arrows.map(([u, col]) => this.seta(u, col, F, R)).join('') + Object.keys(this.nt.a).map(u => this.seta(u, '#ffaa00', F, R)).join('') + '</svg>'; this.anima(F, R);
+    this.el.innerHTML = x + '<svg class="setas" viewBox="0 0 8 8" aria-hidden="true">' + arrows.map(([u, col]) => this.seta(u, col, F, R)).join('') + Object.keys(this.nt.a).map(u => this.seta(u, '#ffaa00', F, R)).join('') + '</svg>'; this.anima(F, R); this.toca();
     if (this.arr?.mv) { const d = this.arr, i = $(`[data-s=${d.s}] i`, this.el); if (i && this.mine(d.s)) { d.el = i; this.segue(); } else { this.arr = null; this.el.classList.remove('leva'); } } else if (this.arr?.el) this.arr.el = $(`[data-s=${this.arr.s}] i`, this.el);
     if (act) $(`[data-s=${act}]`, this.el)?.focus();
   }
