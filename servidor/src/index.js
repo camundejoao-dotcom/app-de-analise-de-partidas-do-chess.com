@@ -28,7 +28,7 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (u.pathname === '/ws') return req.headers.get('Upgrade') === 'websocket' ? env.SALA.get(env.SALA.idFromName('sala')).fetch(req) : new Response('websocket', { status: 426 });
-    if (u.pathname === '/avisos' && req.method === 'POST') return env.SALA.get(env.SALA.idFromName('sala')).fetch(req);
+    if ((u.pathname === '/avisos' && req.method === 'POST') || u.pathname === '/saude/toque') return env.SALA.get(env.SALA.idFromName('sala')).fetch(req);
     // Prova ao Android que os links /j/CODIGO podem abrir direto no app.
     if (u.pathname === '/.well-known/assetlinks.json') return Response.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'br.lancealance.app', sha256_cert_fingerprints: [CERT] } }]);
     if (u.pathname === '/saude') return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -114,7 +114,7 @@ export class Sala extends DurableObject {
     return new Response(l.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   async fetch(req) {
-    if (new URL(req.url).pathname === '/avisos') return this.avisos(req);
+    const cam = new URL(req.url).pathname; if (cam === '/avisos') return this.avisos(req); if (cam === '/saude/toque') return new Response(await this.saudeToque());
     const [c, s] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(s); s.serializeAttachment({ ip: req.headers.get('CF-Connecting-IP') || 'local', t: Date.now() });
     return new Response(null, { status: 101, webSocket: c });
@@ -134,13 +134,25 @@ export class Sala extends DurableObject {
     if (!this.env.FCM) return; this.levas ??= new Map(); if (leva) { const k = leva.gr + ':' + uid; if (this.levas.get(k) === leva.lido) return; this.levas.set(k, leva.lido); if (this.levas.size > 5000) this.levas.clear(); }
     this.toques ??= new Set(); if (!this.toques.size) setTimeout(() => { const l = [...this.toques]; this.toques.clear(); this.ctx.waitUntil(this.enviaToques(l).catch(e => console.error('toque', e.message))); }, 300); this.toques.add(uid);
   }
-  async enviaToques(uids) {
-    const l = uids.flatMap(u => this.q('SELECT pu.fcm FROM pu JOIN s ON s.h=pu.s WHERE pu.uid=? AND s.uid=pu.uid', u)).slice(0, 45); if (!l.length) return; const c = JSON.parse(this.env.FCM);
+  async acesso(c) {
     if (!this.goog || this.goog.ate < Date.now()) {
       const b = x => btoa(typeof x === 'string' ? x : String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), t = Math.floor(Date.now() / 1000), corpo = b('{"alg":"RS256","typ":"JWT"}') + '.' + b(JSON.stringify({ iss: c.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: c.token_uri, iat: t, exp: t + 3600 }));
       const k = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(c.private_key.replace(/-----[^-]+-----|\s/g, '')), x => x.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']), jwt = corpo + '.' + b(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', k, new TextEncoder().encode(corpo)));
       const r = await fetch(c.token_uri, { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }) }); if (!r.ok) throw Error('acesso ' + r.status); this.goog = { tok: (await r.json()).access_token, ate: Date.now() + 50 * MIN };
     }
+  }
+  // Diz só se o Google aceita a chave (envio de mentira, validate_only); nunca devolve texto do segredo nem do erro.
+  async saudeToque() {
+    if (this.st?.ate > Date.now()) return this.st.v; let v; const diz = async () => {
+      if (!this.env.FCM) return 'sem chave'; let c; try { c = JSON.parse(this.env.FCM); } catch { return 'chave incompleta'; } if (!c.private_key || !c.client_email || !c.project_id || !c.token_uri) return 'arquivo errado';
+      try { await this.acesso(c); } catch (e) { return /^acesso \d+$/.test(e.message) ? 'google recusou: ' + e.message : 'chave invalida'; }
+      const r = await fetch(`${c.base || 'https://fcm.googleapis.com'}/v1/projects/${c.project_id}/messages:send`, { method: 'POST', headers: { Authorization: 'Bearer ' + this.goog.tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ validate_only: true, message: { topic: 'prova', data: { v: '1' } } }) });
+      return r.ok ? 'ok; projeto ' + c.project_id + '; celular registrado: ' + (this.um('SELECT 1 FROM pu') ? 'sim' : 'nao') : 'envio recusado: ' + r.status;
+    };
+    try { v = await diz(); } catch { v = 'sem resposta do google'; } this.st = { v, ate: Date.now() + 15000 }; return v;
+  }
+  async enviaToques(uids) {
+    const l = uids.flatMap(u => this.q('SELECT pu.fcm FROM pu JOIN s ON s.h=pu.s WHERE pu.uid=? AND s.uid=pu.uid', u)).slice(0, 45); if (!l.length) return; const c = JSON.parse(this.env.FCM); await this.acesso(c);
     await Promise.all(l.map(async ({ fcm }) => { const r = await fetch(`${c.base || 'https://fcm.googleapis.com'}/v1/projects/${c.project_id}/messages:send`, { method: 'POST', headers: { Authorization: 'Bearer ' + this.goog.tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { token: fcm, data: { v: '1' }, android: { priority: 'HIGH', ttl: '86400s', collapse_key: 'a' } } }) }); if (r.status === 404) this.q('DELETE FROM pu WHERE fcm=?', fcm); else if (r.status === 401) this.goog = null; if (!r.ok) console.error('toque', r.status); }));
   }
   olhando(uid) { return this.socks(uid).some(w => !w.deserializeAttachment().oc); }
