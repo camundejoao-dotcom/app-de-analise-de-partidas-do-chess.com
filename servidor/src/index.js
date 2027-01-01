@@ -8,9 +8,17 @@ import icone from '../publico/icone.png';
 import previa from '../publico/previa.jpg';
 import convite from '../publico/convite.jpg';
 import telaInicio from '../publico/tela-inicio.webp';
-import telaProblema from '../publico/tela-problema.webp';
+import telaJogo from '../publico/tela-jogo.webp';
+import p0 from '../publico/pecas-classicas.webp';
+import p1 from '../publico/pecas-sertao.webp';
+import p2 from '../publico/pecas-cordel.webp';
+import p3 from '../publico/pecas-talho.webp';
+import p4 from '../publico/pecas-tintas.webp';
+import p5 from '../publico/pecas-traco.webp';
 
-const PAGINAS = { '/baixar': [baixar, 'text/html; charset=utf-8', 300], '/icone.png': [icone, 'image/png'], '/previa.jpg': [previa, 'image/jpeg'], '/convite.jpg': [convite, 'image/jpeg'], '/tela-inicio.webp': [telaInicio, 'image/webp'], '/tela-problema.webp': [telaProblema, 'image/webp'] };
+const PAGINAS = { '/baixar': [baixar, 'text/html; charset=utf-8', 300], '/icone.png': [icone, 'image/png'], '/previa.jpg': [previa, 'image/jpeg'], '/convite.jpg': [convite, 'image/jpeg'], '/tela-inicio.webp': [telaInicio, 'image/webp'], '/tela-jogo.webp': [telaJogo, 'image/webp'], '/pecas-classicas.webp': [p0, 'image/webp'], '/pecas-sertao.webp': [p1, 'image/webp'], '/pecas-cordel.webp': [p2, 'image/webp'], '/pecas-talho.webp': [p3, 'image/webp'], '/pecas-tintas.webp': [p4, 'image/webp'], '/pecas-traco.webp': [p5, 'image/webp'] };
+// O navegador guarda as imagens por um dia. O ?v= muda sozinho quando a imagem muda, e ninguém fica vendo a antiga.
+for (const [k, [d, t]] of Object.entries(PAGINAS)) if (t.startsWith('image/')) { let n = 5381; for (const x of new Uint8Array(d)) n = (n * 33 ^ x) >>> 0; PAGINAS['/baixar'][0] = PAGINAS['/baixar'][0].replaceAll(k + '"', `${k}?v=${n.toString(36)}"`); }
 
 const PACOTE = 'https://raw.githubusercontent.com/camundejoao-dotcom/app-de-analise-de-partidas-do-chess.com/download/';
 
