@@ -9,6 +9,8 @@ function refaz() { // depois de conectar ou reconectar
 }
 // Com o teclado aberto a janela encolhe: a barra de baixo sai para não cobrir o que a pessoa escreve.
 let alturaMax = innerHeight, largura = innerWidth; addEventListener('resize', () => { if (innerWidth !== largura) { largura = innerWidth; alturaMax = innerHeight; } alturaMax = Math.max(alturaMax, innerHeight); document.body.classList.toggle('teclado', innerHeight < alturaMax * .75 && /INPUT|TEXTAREA/.test(document.activeElement?.tagName)); });
+// Convite para baixar o aplicativo: só no site, e nunca no iPhone.
+const podeBaixar = () => SRV && !window.LalApp && !/iPhone|iPad|iPod/.test(navigator.userAgent), cartaoBaixar = () => podeBaixar() ? `<a class="bxa" href="${SRV}/baixar"><span class="bxi">${I('<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>')}</span><span><b>${/Android/.test(navigator.userAgent) ? 'Baixe o app para Android' : 'Leve para o seu Android'}</b><small>Receba um aviso quando desafiarem você</small></span></a>` : '';
 function inicio() { if (!SRV || ON.tok || ON.visita) return casa(); conta(!!store.get('teve', false)); }
 
 // A tela inicial é um tabuleiro: cada casa leva a uma parte do app.
@@ -20,7 +22,7 @@ const CASAS = [
   ['treino', 'Treinar', 'b', () => 'Táticas, finais e aberturas'],
   ['analise', 'Analisar partidas', 'k', () => S.user && !S.demo ? `De ${S.user}` : 'Do seu Chess.com']];
 function casa() {
-  shell(`<div class="casa" id="ini"><section class="oi" id="oi"></section><div class="cw">${pedeAvisos()}<div id="inv"></div><div class="tabua" id="tabua"></div><div id="viva"></div></div></div>`);
+  shell(`<div class="casa" id="ini"><section class="oi" id="oi"></section><div class="cw">${pedeAvisos()}<div id="inv"></div><div class="tabua" id="tabua"></div>${cartaoBaixar()}<div id="viva"></div></div></div>`);
   if ($('#avz')) $('#avz').onclick = () => nativo('pede'); $('main').onclick = e => { if (e.target.closest('#cri')) { ON.visita = 0; route(); } else convitesClique(e); }; pintaCasa(true); if (ON.tok) buscaVivas();
 }
 function pintaCasa(nova) {

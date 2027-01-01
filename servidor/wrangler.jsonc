@@ -2,6 +2,7 @@
   "name": "lance-a-lance",
   "main": "src/index.js",
   "compatibility_date": "2025-06-01",
+  "rules": [{ "type": "Data", "globs": ["**/*.webp", "**/*.jpg", "**/*.png"] }], // imagens da página /baixar, dentro do próprio servidor
   "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }]
 }

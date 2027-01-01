@@ -3,6 +3,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Chess } from 'chess.js';
 import PROBLEMAS from './problemas.json';
+import baixar from '../publico/baixar.html';
+import icone from '../publico/icone.png';
+import previa from '../publico/previa.jpg';
+import convite from '../publico/convite.jpg';
+import telaInicio from '../publico/tela-inicio.webp';
+import telaProblema from '../publico/tela-problema.webp';
+
+const PAGINAS = { '/baixar': [baixar, 'text/html; charset=utf-8', 300], '/icone.png': [icone, 'image/png'], '/previa.jpg': [previa, 'image/jpeg'], '/convite.jpg': [convite, 'image/jpeg'], '/tela-inicio.webp': [telaInicio, 'image/webp'], '/tela-problema.webp': [telaProblema, 'image/webp'] };
 
 const PACOTE = 'https://raw.githubusercontent.com/camundejoao-dotcom/app-de-analise-de-partidas-do-chess.com/download/';
 
@@ -16,6 +24,11 @@ export default {
     // Prova ao Android que os links /j/CODIGO podem abrir direto no app.
     if (u.pathname === '/.well-known/assetlinks.json') return Response.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'br.lancealance.app', sha256_cert_fingerprints: [CERT] } }]);
     if (u.pathname === '/saude') return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*' } });
+    // Página /baixar (em publico/): o APK e o número da versão saem sempre do que está publicado.
+    const pg = PAGINAS[u.pathname.replace(/(.)\/$/, '$1')]; if (pg) return new Response(req.method === 'HEAD' ? null : pg[0], { headers: { 'Content-Type': pg[1], 'Cache-Control': `public, max-age=${pg[2] || 86400}` } });
+    if (u.pathname === '/versao') try { const t = await (await fetch(PACOTE + 'atualizacao.txt', { cf: { cacheTtl: 60 } })).text(), h = await fetch(PACOTE + 'lance-a-lance.apk', { method: 'HEAD', headers: { 'Accept-Encoding': 'identity' } }), n = +h.headers.get('Content-Length'); return Response.json({ nome: t.match(/^nome=(.+)$/m)[1], mb: n > 5e5 ? (n / 1e6).toFixed(1).replace('.', ',') : '' }, { headers: { 'Cache-Control': 'public, max-age=300' } }); } catch { return Response.json({}, { status: 503 }); }
+    if (u.pathname === '/lance-a-lance.apk') { const r = await fetch(PACOTE + 'lance-a-lance.apk', { cf: { cacheTtlByStatus: { '200-299': 300, '300-599': 0 }, cacheEverything: true } }); if (!r.ok) return new Response('O download está indisponível agora. Tente de novo em um minuto.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      const h = { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="lance-a-lance.apk"', 'Cache-Control': 'public, max-age=300' }, n = r.headers.get('Content-Length'); if (n && !r.headers.get('Content-Encoding')) h['Content-Length'] = n; return new Response(req.method === 'HEAD' ? null : r.body, { headers: h }); }
     // Qualquer outro endereço (/, /j/CODIGO) abre o próprio app, sempre na versão publicada.
     if (u.pathname !== '/' && !/^\/j\/[A-Z0-9]{6}$/i.test(u.pathname)) return new Response('Página não encontrada', { status: 404 });
     try {
