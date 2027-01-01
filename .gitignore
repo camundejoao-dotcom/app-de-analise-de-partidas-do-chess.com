@@ -12,3 +12,4 @@ dist/
 .dev.vars
 android/libs-gradle/build/
 android/libs-gradle/.gradle/
+android/res/values/firebase.xml
