@@ -6,7 +6,7 @@ function route(keep) {
   if (!S.user && SUB.some(s => s[0] === a)) { S.quer = a; S.view = 'analise'; porta(); } else { if (a === 'analise') S.quer = null; S.view = a; TELAS[a](b); } if (keep !== true) scrollTo(0, 0);
 }
 addEventListener('hashchange', () => route());
-document.addEventListener('click', e => { const q = s => e.target.closest(s); let x; if (q('[data-home]')) location.hash = 'analise'; if (q('[data-again]')) { const u = S.user; location.hash = 'analise'; setTimeout(() => loadUser(u), 50); } if (x = q('[data-an]')) analyse(+x.dataset.an); if (x = q('[data-cls]')) { S.cls = x.dataset.cls; compute(); renderReport(); } if (x = q('[data-per]')) { S.per = x.dataset.per; compute(); renderReport(); } if (x = q('[data-rc]')) { rcls = x.dataset.rc; ratingChart(); } });
+document.addEventListener('click', e => { const q = s => e.target.closest(s); let x; if (q('[data-pecas-abre]')) escolhePecas(); if (q('[data-home]')) location.hash = 'analise'; if (q('[data-again]')) { const u = S.user; location.hash = 'analise'; setTimeout(() => loadUser(u), 50); } if (x = q('[data-an]')) analyse(+x.dataset.an); if (x = q('[data-cls]')) { S.cls = x.dataset.cls; compute(); renderReport(); } if (x = q('[data-per]')) { S.per = x.dataset.per; compute(); renderReport(); } if (x = q('[data-rc]')) { rcls = x.dataset.rc; ratingChart(); } });
 // Chamado pelo app Android quando uma versão nova já foi baixada (ou quando só um APK novo resolve).
 window.lalUpdate = (nome, nota, link) => {
   $('.upd')?.remove(); const e = document.createElement('div'); e.className = 'upd'; e.setAttribute('role', 'status');
