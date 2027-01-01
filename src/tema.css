@@ -82,3 +82,5 @@ body.emjogo .arod{z-index:65}
 .brand i{flex:none}.tcard:nth-child(n){padding-bottom:44px}
 @media(max-width:820px){.tr5.n2 .tcard:nth-child(n),.tr5.n3 .tcard:nth-child(n),.tr5.n4 .tcard:nth-child(n){grid-column:1/-1}.tcard:nth-child(n){padding-bottom:40px}}
 @media(min-width:821px){.brand{font-size:16px;gap:7px;letter-spacing:-.01em}.brand i{width:26px;height:26px}}
+.fxa{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:4px 16px}.fxa button{flex:none;width:78px;border:0;background:none;color:var(--ink);padding:6px 2px;border-radius:10px;display:grid;justify-items:center;gap:6px;font-size:14px}.fxa button:hover{background:var(--panel)}.fxa .rosto{width:54px;height:54px}.fxa span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gru .chips{margin-bottom:10px}.dois .gm>.rosto,.dois .gm>.vz,.dois .gde{display:none}.cvb{color:#a3d160!important}
+@media(max-width:820px){#ami .ami>.row{gap:0;flex-wrap:nowrap}#ami .ami>.row .btn{padding-inline:12px;font-size:15px;margin-right:4px}#ami .ami>.row .mais{width:38px}}

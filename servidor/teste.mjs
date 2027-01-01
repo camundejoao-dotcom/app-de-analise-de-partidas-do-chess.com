@@ -80,6 +80,20 @@ await ok(b.p('bloquear', { uid: A.eu.id })); await falha(a2.p('amigo', { nome: '
   const r = await J(a2, { f: { 0: 3, 999: 3, x: 1, 2: 9 }, xp: 20, sq: 1, ul: '2026-01-01', ini: 0 }); assert.deepEqual(r.p, { f: { 0: 3, 1: 3, 2: 3 }, xp: 50, ini: 0, rv: ['abc12'], sq: 2, ul: '2026-01-02' });
   assert.deepEqual((await J(a2, {})).p, r.p); const v = (await J(c, { xp: 5 })).amigos.find(x => x.xp === 50); assert.equal(v.et, 3); console.log('jornada ok');
 }
+{ // conversa de duas pessoas: só entre amigos
+  const x = await P(), X = await ok(x.p('criar', { nome: 'Xavi' + k, senha: 'segredo7' })), y = await P(), Y = await ok(y.p('criar', { nome: 'Yuri' + k, senha: 'segredo8' })), w = await P(), W = await ok(w.p('criar', { nome: 'Wanda' + k, senha: 'segredo9' }));
+  const amigar = async () => { await ok(x.p('amigo', { nome: Y.eu.nome })); await ok(y.p('aceitar', { uid: X.eu.id })); };
+  await falha(x.p('conversa', { uid: Y.eu.id }), /não são amigos/); await amigar(); const { id } = await ok(x.p('conversa', { uid: Y.eu.id })); assert.equal((await ok(y.p('conversa', { uid: X.eu.id }))).id, id);
+  await z(40); assert(!y.ult('estado').conversas.length, 'vazia não aparece'); await ok(x.p('gmsg', { gr: id, txt: 'oi, Yuri' })); await z(40); let v = y.ult('gmsg'); assert.equal(v.nome, X.eu.nome); assert.equal(v.com.id, X.eu.id); assert.equal(x.ult('gmsg').com.id, Y.eu.id);
+  let c2 = (await ok((await P()).p('token', { tok: Y.tok }))).conversas; assert.equal(c2[0].novas, 1); assert.equal(c2[0].nome, X.eu.nome); assert(!(await ok((await P()).p('token', { tok: Y.tok }))).grupos.length, 'não entra em grupos');
+  for (const t of ['gabrir', 'glido', 'gmsg', 'gapagar', 'gdesafio', 'glimpa', 'gmudo', 'gsair']) await falha(w.p(t, { gr: id, txt: 'intruso', m: v.m.id }), /não está/);
+  for (const [t, o] of [['gsair', {}], ['gadd', { uids: [W.eu.id] }], ['tcriar', { nome: 'T' }]]) await falha(x.p(t, { gr: id, ...o }), /só vale para grupos/); for (const t of ['gfim', 'gcod', 'gnome', 'gtirar']) await falha(x.p(t, { gr: id, nome: 'novo', uid: Y.eu.id }), /quem cuida/);
+  const g = await ok(y.p('gabrir', { gr: id })); assert.equal(g.com, X.eu.id); assert.equal(g.cod, null); assert.equal(g.msgs.length, 1); await falha(y.p('gapagar', { gr: id, m: v.m.id }), /não pode/);
+  await ok(y.p('glimpa', { gr: id })); assert.equal((await ok(y.p('gabrir', { gr: id }))).msgs.length, 0); assert.equal((await ok(x.p('gabrir', { gr: id }))).msgs.length, 1);
+  await ok(y.p('remover', { uid: X.eu.id })); await z(40); assert.equal(x.ult('gfora').gr, id); for (const q of [x, y]) for (const t of ['gabrir', 'gmsg']) await falha(q.p(t, { gr: id, txt: 'ainda?' }), /não são mais amigos/); await falha(x.p('conversa', { uid: Y.eu.id }), /não são amigos/); assert(!x.ult('estado').conversas.length);
+  assert(!(await ok(x.p('vivas'))).length); await amigar(); await z(40); assert.equal(x.ult('estado').conversas.length, 1, 'volta com a amizade'); await ok(x.p('bloquear', { uid: Y.eu.id })); await falha(y.p('gmsg', { gr: id, txt: 'oi' }), /não são mais/); await ok(x.p('desbloquear', { uid: Y.eu.id })); await amigar();
+  await ok(x.p('gmsg', { gr: id, txt: 'voltei' })); await ok(x.p('excluir', { senha: 'segredo7' })); await z(40); assert.equal(y.ult('gfora').gr, id); await falha(y.p('gabrir', { gr: id }), /não está/); await ok(y.p('excluir', { senha: 'segredo8' })); await ok(w.p('excluir', { senha: 'segredo9' })); console.log('conversa entre amigos ok');
+}
 await falha(c.p('excluir', { senha: 'x' }), /confere/); await ok(c.p('excluir', { senha: 'segredo3' })); assert((await ok((await P()).p('token', { tok: C.tok }))).invalido);
 if (process.argv.includes('--tempo')) { const l = await ok(a2.p('link', { tempo: '3+2' })), x = await P(); await ok(x.p('criar', { nome: 'Dora' + k, senha: 'segredo4' })); await ok(x.p('jogar', { cod: l.cod })); await z(61500); assert.equal(a2.ult('jogo').g.res, 'x'); console.log('alarme do relógio ok'); }
 await ok(b.p('excluir', { senha: 'segredo2' })); await ok(a2.p('excluir', { senha: 'segredo1' })); // não deixa contas de teste para trás
