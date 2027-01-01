@@ -37,7 +37,7 @@ function compute() {
   const ids = games.filter(g => S.an.has(g.id)); sm = summary(ids.map(g => S.an.get(g.id)), byId); dg = diagnose(st, sm);
 }
 async function begin(user, json, demo, part) {
-  S.part = part || null;  S.user = user; S.demo = !!demo; S.cls = S.per = 'all'; S.run = null;
+  S.part = part || null; S.baixa = 0; S.user = user; S.demo = !!demo; S.cls = S.per = 'all'; S.run = null;
   const seen = new Set(); S.all = json.map(j => readGame(j, user)).filter(g => g && !seen.has(g.id) && seen.add(g.id)).sort((a, b) => a.t - b.t);
   if (!S.all.length) throw Error('vazio');
   S.an = new Map();
@@ -62,15 +62,20 @@ async function loadUser(name) {
   if (!/^[\w-]+$/.test(u)) return loadMsg('O nome de usuário só tem letras, números, _ e -. Confira na sua página de perfil.');
   loadMsg('Procurando suas partidas', 0);
   try {
-    const { archives } = await getJson(API + u + '/games/archives'); const out = []; let part = null;
+    const { archives } = await getJson(API + u + '/games/archives'); const out = [], mais = []; let part = null, ab = false, seen;
     for (let i = archives.length - 1; i >= 0; i--) {
       const a = archives[i], [y, m] = a.split('/').slice(-2), key = u + y + m; if (my !== loadId) return;
-      loadMsg(`Baixando ${new Date(+y, m - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}. ${out.length.toLocaleString('pt-BR')} partidas até agora`, (archives.length - i) / archives.length);
+      if (!ab) loadMsg(`Baixando ${new Date(+y, m - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}. ${out.length.toLocaleString('pt-BR')} partidas até agora`, (archives.length - i) / archives.length);
       let g = i < archives.length - 1 ? await idb('mes', 'readonly', o => o.get(key)) : null;
       if (!g) { let j; try { j = await getJson(a); } catch (e) { if (!out.length) throw e; part = new Date(+y, m, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); break; } g = j.games.filter(x => x.pgn).map(x => ({ url: x.url, pgn: x.pgn, eco: x.eco, rules: x.rules, end_time: x.end_time, time_class: x.time_class, white: { username: x.white.username, rating: x.white.rating, result: x.white.result }, black: { username: x.black.username, rating: x.black.rating, result: x.black.result } })); if (i < archives.length - 1) idb('mes', 'readwrite', o => o.put(g, key)); }
-      out.push(...g);
+      if (my !== loadId) return;
+      // Com as partidas recentes o relatório já abre; as antigas entram por trás, mês a mês.
+      if (!ab) { out.push(...g); if (i && out.length >= 300) { try { await begin(u, out); ab = true; seen = new Set(S.all.map(g => g.id)); } catch (e) { if (e.message !== 'vazio') throw e; } } }
+      else for (const j of g) { const x = readGame(j, u); if (x && !seen.has(x.id)) { seen.add(x.id); mais.push(x); } }
+      if (ab) { if (my !== loadId) return; S.baixa = S.all.length + mais.length; paintRun(); await new Promise(r => setTimeout(r)); }
     }
-    if (my === loadId) await begin(u, out, null, part);
+    if (my !== loadId) return; if (!ab) return void await begin(u, out, null, part);
+    for (const x of mais) S.all.push(x); S.all.sort((a, b) => a.t - b.t); S.part = part; S.baixa = 0; compute(); paintRun(); if (S.view === 'resumo' && !$('.board:focus-within')) renderReport();
   } catch (e) {
     if (my !== loadId) return;
     if (e.message === '404') loadMsg(`O Chess.com não tem nenhum jogador chamado “${u}”. Confira se digitou igual ao seu perfil.`);
@@ -91,10 +96,11 @@ async function analyse(n) {
   run.done = true; compute(); if (S.all === who) { paintRun(); if (['resumo', 'plano', 'erros', 'partidas'].includes(S.view)) route(true); }
 }
 function paintRun() {
-  const e = $('#run'); if (!e) return; const r = S.run, left = games.filter(g => !S.an.has(g.id) && g.plies >= 10).length;
+  const e = $('#run'); if (!e) return; const fb = S.baixa ? `<p class="soft" role="status" style="margin-top:8px"><small>Trazendo também as partidas antigas: ${S.baixa.toLocaleString('pt-BR')} até agora.</small></p>` : '', r = S.run, left = games.filter(g => !S.an.has(g.id) && g.plies >= 10).length;
   if (r && r.err) e.innerHTML = '<p>Este navegador não conseguiu iniciar o motor de análise. As estatísticas continuam valendo; para ver os erros lance a lance, abra no Chrome, Edge, Firefox ou Safari atualizado.</p>';
   else if (r && !r.done) e.innerHTML = `<div class="stackv" style="gap:8px"><p><b>Examinando suas partidas: ${r.k} de ${r.n}</b></p><div class="meter"><i style="width:${(r.k + Math.min(r.f, .9)) / r.n * 100}%"></i></div><p class="soft"><small>O relatório vai ficando mais preciso. Pode navegar enquanto isso.</small></p></div>`;
   else e.innerHTML = `<div class="row"><p style="flex:1 1 260px">${sm.n ? `Os erros vêm de <b>${plural(sm.n, 'partida examinada', 'partidas examinadas')}</b> lance a lance. As outras estatísticas usam todas as ${games.length.toLocaleString('pt-BR')}.` : 'Nenhuma partida examinada lance a lance neste filtro.'}${S.part ? ` O Chess.com interrompeu o envio: entraram só as partidas desde ${S.part}. <button class="txt" data-again>Buscar o restante</button>` : ''}</p>${left && !S.demo ? `<button class="btn o" data-an="20">Examinar mais ${Math.min(20, left)}</button>${left > 40 ? '<button class="btn o" data-an="100">Mais 100</button>' : ''}` : ''}</div>`;
+  e.insertAdjacentHTML('beforeend', fb);
 }
 
 // ---------- tabuleiro ----------

@@ -81,9 +81,9 @@ function pintaConta() { const { eu, bloqueados } = ON.st; $('#eu').innerHTML = `
 
 // ---------- assistir ao vivo ----------
 let VE = null;
-async function assiste(id) {
-  if (!ON.st) return ON.tok ? entrando() : conta(); shell(`<section class="band mesa" id="ve"><div class="jogo"><div class="tab"><div class="fx" id="fc"></div><div id="b"></div><div class="fx" id="fb"></div><div class="acoes a3" id="ac"></div></div><div class="lado"><div class="conv"><p><b id="vs">Abrindo a partida</b><br><span class="soft" id="vn"></span></p></div><div class="moves" id="mv"></div></div></div></section>`); document.body.classList.add('emjogo');
-  const V = VE = { id, g: null, c: new Chess(), t: {}, em: 0, on: true, eu: null }, bd = new Board($('#b'), {}); let vira = false, passo = null; const iv = setInterval(() => tempoV(), 100);
+async function assiste(id, cod) {
+  liga(1); if (!ON.st && !cod) return ON.tok ? entrando() : conta(); shell(`<section class="band mesa" id="ve"><div class="jogo"><div class="tab"><div class="fx" id="fc"></div><div id="b"></div><div class="fx" id="fb"></div><div class="acoes a3" id="ac"></div></div><div class="lado"><div class="conv"><p><b id="vs">Abrindo a partida</b><br><span class="soft" id="vn"></span></p></div><div class="moves" id="mv"></div>${ON.st ? '' : '<div class="conv"><p><b>Quer jogar também?</b><br><span class="soft">É grátis: só nome e senha.</span></p><a class="btn y" style="text-decoration:none" href="#jogar">Criar conta</a></div>'}</div></div></section>`); document.body.classList.add('emjogo');
+  const V = VE = { id, cod, g: null, c: new Chess(), t: {}, em: 0, on: true, eu: null }, bd = new Board($('#b'), {}); let vira = false, passo = null; const iv = setInterval(() => tempoV(), 100);
   cleanup = () => { clearInterval(iv); document.body.classList.remove('emjogo'); if (VE === V) VE = null; if (ON.pronto) pede('largar').catch(() => {}); };
   const tempoV = () => { if (V.g) for (const c of 'wb') { const e = $('#rl' + c); if (!e) continue; const t = relogio(V, c), a = V.g.st === 1 && V.c.turn() === c; e.textContent = hora(t); e.classList.toggle('anda', a); e.classList.toggle('pouco', a && t < 20000); } };
   const b = (k, i, t) => `<button data-${k}="1">${I(i)}<span>${t}</span></button>`;
@@ -92,8 +92,8 @@ async function assiste(id) {
     $('#mv').innerHTML = H.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button data-p="${i + 1}" aria-current="${i + 1 === v}">${sanf(m.san, !(i % 2))}</button>`).join(''); const c = $('#mv [aria-current=true]'); if (c) $('#mv').scrollTo({ top: c.offsetTop - $('#mv').offsetTop - 60, left: c.offsetLeft - 120 }); tempoV(); };
   V.poe = g => { const fim = V.g?.st === 1 && g.st === 2; V.g = g; V.c = new Chess(); for (const l of g.lances.split(' ').filter(Boolean)) V.c.move(uci(l)); V.t = { w: g.tw, b: g.tb }; V.em = g.em; if (fim) som('empate'); V.pinta(); };
   V.lance = m => { const n = V.c.history().length; if (!V.g || m.n !== n) return void V.volta(); V.c.move(uci(m.u)); V.t = { w: m.tw, b: m.tb }; V.em = m.em; V.pinta(); };
-  V.volta = async () => { try { const g = await pede('assistir', { g: id }); if (VE === V) V.poe(g); } catch (e) { if (VE !== V) return; if (/caiu|demorou|conexão/i.test(e.message)) return; falhou(e); location.hash = 'inicio'; } };
-  $('#ve').onclick = e => { const q = s => e.target.closest(`[data-${s}]`); let x; if (q('sai')) { if (history.length > 1) history.back(); else location.hash = 'inicio'; } if (q('gira')) { vira = !vira; V.pinta(); } if (q('som')) { mudo = !mudo; store.set('mudo', mudo); V.pinta(); } if (x = q('p')) { passo = +x.dataset.p === V.c.history().length ? null : +x.dataset.p; V.pinta(); } }; V.volta();
+  V.volta = async () => { try { const g = await pede('assistir', cod ? { c: cod } : { g: id }); if (VE !== V) return; if (g.sua) { cleanup?.(); cleanup = null; const s = await pede('ver', { g: g.sua }); recebe(s); return vai(); } V.id = g.id; V.poe(g); if (g.st === 1) OUVE.plateia({ g: g.id, n: g.n }); } catch (e) { if (VE !== V) return; if (/caiu|demorou|conexão/i.test(e.message)) return; falhou(e); location.hash = 'inicio'; } };
+  $('#ve').onclick = e => { const q = s => e.target.closest(`[data-${s}]`); let x; if (q('sai')) { if (history.length > 1 && !cod) history.back(); else location.hash = 'inicio'; } if (q('gira')) { vira = !vira; V.pinta(); } if (q('som')) { mudo = !mudo; store.set('mudo', mudo); V.pinta(); } if (x = q('p')) { passo = +x.dataset.p === V.c.history().length ? null : +x.dataset.p; V.pinta(); } }; V.volta();
 }
 Object.assign(OUVE, {
   ve(m) { if (VE?.id === m.g.id) VE.poe(m.g); }, vlance(m) { if (VE?.id === m.g) VE.lance(m); }, vivas() { if ($('#viva') || $('#gtor')) buscaVivas(); },

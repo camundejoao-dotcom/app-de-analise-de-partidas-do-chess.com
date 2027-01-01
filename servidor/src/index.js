@@ -41,8 +41,9 @@ export default {
     if (u.pathname !== '/' && !/^\/j\/[A-Z0-9]{6}$/i.test(u.pathname)) return new Response('Página não encontrada', { status: 404 });
     try {
       const t = await (await fetch(PACOTE + 'atualizacao.txt', { cf: { cacheTtl: 60 } })).text(), v = t.match(/^versao=(\d+)$/m)[1];
+      const tag = `W/"app-${v}"`, cab = { 'Cache-Control': 'public, max-age=60', ETag: tag }; if ((req.headers.get('If-None-Match') || '').includes(`app-${v}"`)) return new Response(null, { status: 304, headers: cab }); // já tem esta versão: não baixa 2 MB de novo
       const r = await fetch(PACOTE + `app-${v}.html.gz`, { cf: { cacheTtl: 86400, cacheEverything: true } }); if (!r.ok) throw 0;
-      return new Response(r.body, { encodeBody: 'manual', headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=60', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' } });
+      return new Response(r.body, { encodeBody: 'manual', headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', ...cab, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' } });
     } catch { return new Response('O aplicativo está indisponível agora. Tente de novo em um minuto.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }); }
   }
 };
@@ -71,6 +72,7 @@ export class Sala extends DurableObject {
       CREATE INDEX IF NOT EXISTS g_st ON g(st);
       CREATE INDEX IF NOT EXISTS g_w ON g(w);
       CREATE INDEX IF NOT EXISTS g_b ON g(b);
+      CREATE INDEX IF NOT EXISTS g_vw ON g(w) WHERE st=1; CREATE INDEX IF NOT EXISTS g_vb ON g(b) WHERE st=1;
       CREATE TABLE IF NOT EXISTS gr(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, dono INT, cod TEXT UNIQUE, criado INT);
       CREATE TABLE IF NOT EXISTS gm(gr INT, uid INT, desde INT, lido INT, mudo INT DEFAULT 0, t INT, PRIMARY KEY(gr, uid)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS gm_uid ON gm(uid);
@@ -87,6 +89,7 @@ export class Sala extends DurableObject {
     if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'tor')) this.sql.exec('ALTER TABLE g ADD COLUMN tor INT; CREATE INDEX g_tor ON g(tor);');
     if (!this.q('PRAGMA table_info(gr)').some(c => c.name === 'par')) this.sql.exec('ALTER TABLE gr ADD COLUMN par TEXT; CREATE UNIQUE INDEX gr_par ON gr(par);'); // conversa de duas pessoas: "menor-maior"
     if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'dpb')) this.sql.exec('ALTER TABLE g ADD COLUMN dpb INT;');
+    if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'vt')) this.sql.exec('ALTER TABLE g ADD COLUMN vt TEXT; CREATE UNIQUE INDEX g_vt ON g(vt);'); // código do link para assistir: começa com 0, que nenhum outro código usa
     if (!this.q('PRAGMA table_info(u)').some(c => c.name === 'niv')) { // nivelamento e histórico da pontuação; o passado sai das partidas já jogadas
       this.sql.exec('ALTER TABLE u ADD COLUMN niv INT DEFAULT 0; CREATE TABLE IF NOT EXISTS hp(uid INT, t INT, pts INT); CREATE INDEX IF NOT EXISTS hp_uid ON hp(uid, t);');
       for (const { id, pts } of this.q('SELECT id,pts FROM u')) { let p = Math.round(pts); const l = []; for (const g of this.q("SELECT w,dp,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC", id)) { l.push([g.criado, p]); p -= g.w === id ? g.dp : -g.dp; } for (const [t, v] of l.reverse()) this.q('INSERT INTO hp VALUES(?,?,?)', id, t, v); }
@@ -115,8 +118,10 @@ export class Sala extends DurableObject {
 
   // ---------- conexões ----------
   eu(ws) { return ws.deserializeAttachment()?.uid || 0; }
+  // quem está em cada conexão: refeito só quando alguém entra ou sai
+  quemTem() { if (this.mapa) return this.mapa; const m = this.mapa = new Map(); for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a?.uid) m.has(a.uid) ? m.get(a.uid).push([w, a.t]) : m.set(a.uid, [[w, a.t]]); } return m; }
   socks(uid, menos) {
-    return this.ctx.getWebSockets().filter(w => { if (w === menos || w.readyState !== 1) return false; const a = w.deserializeAttachment(); if (a?.uid !== uid) return false; const p = this.ctx.getWebSocketAutoResponseTimestamp(w); return Date.now() - Math.max(a.t, p ? +p : 0) < 150000; });
+    return (this.quemTem().get(uid) || []).filter(([w, t]) => { if (w === menos || w.readyState !== 1) return false; const p = this.ctx.getWebSocketAutoResponseTimestamp(w); return Date.now() - Math.max(t, p ? +p : 0) < 150000; }).map(x => x[0]);
   }
   online(uid, menos) { return this.socks(uid, menos).length > 0; }
   manda(uid, m) { const s = JSON.stringify(m); for (const w of this.socks(uid)) try { w.send(s); } catch {} }
@@ -125,14 +130,14 @@ export class Sala extends DurableObject {
   async webSocketMessage(ws, raw) {
     if (typeof raw !== 'string' || raw.length > 6000) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
-    const at = ws.deserializeAttachment(); if (!this.limite('w' + at.ip + (at.uid || ''), 60, 10000)) return ws.send(JSON.stringify({ t: 'r', id: m.id, erro: 'Calma, foram pedidos demais. Espere alguns segundos.' }));
+    const at = ws.deserializeAttachment(); if (!this.limite('w' + (at.uid || at.ip), at.uid ? 60 : 240, 10000)) return ws.send(JSON.stringify({ t: 'r', id: m.id, erro: 'Calma, foram pedidos demais. Espere alguns segundos.' }));
     try {
       const f = ACOES[m.t]; if (!f) erro('Atualize o aplicativo para usar esta função.');
       if (!at.uid && !f.livre) erro('Entre na sua conta.');
-      const r = await f.call(this, m, at.uid, ws, at); ws.send(JSON.stringify({ t: 'r', id: m.id, ok: r ?? true }));
-    } catch (e) { if (!(e instanceof Aviso)) console.error(e.stack || e); try { ws.send(JSON.stringify({ t: 'r', id: m.id, erro: e instanceof Aviso ? e.message : 'Algo deu errado. Tente de novo.' })); } catch {} }
+      this.vez = at.uid; const p = f.call(this, m, at.uid, ws, at); this.vez = 0; const r = await p; ws.send(JSON.stringify({ t: 'r', id: m.id, ok: r ?? true }));
+    } catch (e) { this.vez = 0; if (!(e instanceof Aviso)) console.error(e.stack || e); try { ws.send(JSON.stringify({ t: 'r', id: m.id, erro: e instanceof Aviso ? e.message : 'Algo deu errado. Tente de novo.' })); } catch {} }
   }
-  webSocketClose(ws) { const uid = this.eu(ws), v = ws.deserializeAttachment()?.vendo; try { ws.close(); } catch {} if (uid && !this.online(uid, ws)) this.presenca(uid, ws); if (v) this.contaPlateia(v); }
+  webSocketClose(ws) { const uid = this.eu(ws), v = ws.deserializeAttachment()?.vendo; try { ws.close(); } catch {} this.mapa = null; if (uid && !this.online(uid, ws)) this.presenca(uid, ws); if (v) this.contaPlateia(v); }
   webSocketError(ws) { this.webSocketClose(ws); }
   presenca(uid) { for (const f of this.amigos(uid)) if (this.online(f)) this.lista(f); const g = this.jogo(uid); if (g) this.manda(g.w === uid ? g.b : g.w, { t: 'conexao', g: g.id, on: this.online(uid) }); }
 
@@ -140,14 +145,14 @@ export class Sala extends DurableObject {
   pessoa(id) { const u = this.um('SELECT id,nome,chess,pts,v+e+d n FROM u WHERE id=?', id); return u ? { id: u.id, nome: u.nome, chess: u.chess, pts: Math.round(u.pts), falta: Math.max(0, PROV - u.n), on: this.online(u.id) } : { id: 0, nome: 'conta excluída', chess: '', pts: 0, on: false }; }
   amigos(uid) { return this.q('SELECT CASE WHEN de=?1 THEN para ELSE de END x FROM a WHERE ok=1 AND (de=?1 OR para=?1)', uid).map(r => r.x); }
   bloq(a, b) { return !!this.um('SELECT 1 FROM b WHERE (de=?1 AND para=?2) OR (de=?2 AND para=?1)', a, b); }
-  jogo(uid) { return this.um('SELECT * FROM g WHERE st=1 AND (w=?1 OR b=?1)', uid); }
+  jogo(uid) { return this.um('SELECT * FROM g INDEXED BY g_vw WHERE st=1 AND w=?', uid) || this.um('SELECT * FROM g INDEXED BY g_vb WHERE st=1 AND b=?', uid); } // só olha partidas vivas, não o histórico
   estado(uid) {
     const u = this.um('SELECT id,nome,chess,pts,v,e,d,niv FROM u WHERE id=?', uid), g = this.jogo(uid), desde = Date.now() - DIA;
     return { eu: { ...u, pts: Math.round(u.pts), falta: Math.max(0, PROV - u.v - u.e - u.d) }, amigos: this.amigos(uid).map(x => ({ ...this.pessoa(x), jogando: this.jogo(x)?.id || 0 })),
       pedidos: this.q('SELECT de FROM a WHERE para=? AND ok=0', uid).map(r => this.pessoa(r.de)), enviados: this.q('SELECT para FROM a WHERE de=? AND ok=0', uid).map(r => this.pessoa(r.para)),
       convites: this.q('SELECT * FROM g WHERE st=0 AND alvo=? AND criado>?', uid, desde).map(g => this.convite(g)), meus: this.q('SELECT * FROM g WHERE st=0 AND dono=? AND criado>?', uid, desde).map(g => this.convite(g)),
       dia: this.meuDia(uid), bloqueados: this.q('SELECT para FROM b WHERE de=?', uid).map(r => this.pessoa(r.para)), jogo: g ? g.id : 0, grupos: this.grupos(uid), conversas: this.conversas(uid),
-      ultimas: this.q("SELECT id,w,b,res,como,base,inc,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC LIMIT 100", uid).map(g => ({ id: g.id, cor: g.w === uid ? 'w' : 'b', res: g.res, como: g.como, tempo: this.tc(g), t: g.criado, op: this.pessoa(g.w === uid ? g.b : g.w).nome })) };
+      ultimas: this.q("SELECT id,w,b,res,como,base,inc,criado FROM g WHERE st=2 AND res!='x' AND (w=?1 OR b=?1) ORDER BY id DESC LIMIT 100", uid).map(g => ({ id: g.id, cor: g.w === uid ? 'w' : 'b', res: g.res, como: g.como, tempo: this.tc(g), t: g.criado, op: this.nome(g.w === uid ? g.b : g.w) })) };
   }
   // amizade desfeita: a conversa some da tela dos dois (volta se virarem amigos de novo)
   separa(a, b) { const g = this.um('SELECT id FROM gr WHERE par=?', this.par(a, b)); if (g) for (const p of [a, b]) this.manda(p, { t: 'gfora', gr: g.id, com: 1 }); }
@@ -208,9 +213,12 @@ export class Sala extends DurableObject {
     const n = r.l.split(' ').length, k = Math.round(+p.n); return { ...r, n: k > 0 && k <= n ? k : undefined };
   }
   codGrupo() { let c; do c = codigo(); while (this.um('SELECT 1 FROM g WHERE cod=?1 UNION SELECT 1 FROM gr WHERE cod=?1', c)); return c; }
-  lista(uid) { if (this.online(uid)) this.manda(uid, { t: 'estado', ...this.estado(uid) }); }
+  // Quem pediu recebe na hora. Os outros entram numa fila curta: dez mudanças seguidas viram um envio só.
+  lista(uid) { if (uid === this.vez) return this.envia(uid); this.fila ??= new Set(); if (!this.fila.size) setTimeout(() => this.escoa(), 20); this.fila.add(uid); }
+  envia(uid) { if (this.online(uid)) this.manda(uid, { t: 'estado', ...this.estado(uid) }); }
+  escoa() { let n = 0; for (const u of this.fila) { this.fila.delete(u); try { this.envia(u); } catch (e) { console.error(e.stack || e); } if (++n >= 15) break; } if (this.fila.size) setTimeout(() => this.escoa(), 1); }
   async abre(uid, ws) { const tok = rnd(24); this.q('INSERT INTO s VALUES(?,?,?)', await sha(tok), uid, Date.now()); this.q('DELETE FROM s WHERE uid=?1 AND h NOT IN (SELECT h FROM s WHERE uid=?1 ORDER BY t DESC LIMIT 8)', uid); return this.liga(uid, ws, tok); }
-  liga(uid, ws, tok) { const antes = this.online(uid); ws.serializeAttachment({ ...ws.deserializeAttachment(), uid, t: Date.now() }); if (!antes) this.presenca(uid); return { tok, agora: Date.now(), ...this.estado(uid) }; }
+  liga(uid, ws, tok) { const antes = this.online(uid); ws.serializeAttachment({ ...ws.deserializeAttachment(), uid, t: Date.now() }); this.mapa = null; if (!antes) this.presenca(uid); return { tok, agora: Date.now(), ...this.estado(uid) }; }
 
   // ---------- partidas ----------
   tc(g) { return g.base / MIN + '+' + g.inc / 1000; }
@@ -243,7 +251,8 @@ export class Sala extends DurableObject {
   plateia(id) { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && w.deserializeAttachment()?.vendo === id); }
   mostra(id, m) { const s = JSON.stringify(m); for (const w of this.plateia(id)) try { w.send(s); } catch {} }
   publico(g) { return { ...this.foto(g), chat: [], oferta: null }; }
-  contaPlateia(id) { const g = this.um('SELECT w,b,st FROM g WHERE id=?', id); if (g?.st !== 1) return; const m = { t: 'plateia', g: id, n: new Set(this.plateia(id).map(w => this.eu(w))).size }; this.manda(g.w, m); this.manda(g.b, m); this.mostra(id, m); }
+  nPlateia(id) { return new Set(this.plateia(id).map(w => this.eu(w) || w)).size; } // visita sem conta vale uma por conexão
+  contaPlateia(id) { const g = this.um('SELECT w,b,st FROM g WHERE id=?', id); if (g?.st !== 1) return; const m = { t: 'plateia', g: id, n: this.nPlateia(id) }; this.manda(g.w, m); this.manda(g.b, m); this.mostra(id, m); }
   larga(ws) { const a = ws.deserializeAttachment(), v = a?.vendo; if (!v) return; delete a.vendo; ws.serializeAttachment(a); this.contaPlateia(v); }
   // quem convive com a pessoa: amigos e gente dos mesmos grupos
   turma(uid) { return new Set([...this.amigos(uid), ...this.q('SELECT DISTINCT b.uid x FROM gm a JOIN gm b ON b.gr=a.gr JOIN gr ON gr.id=a.gr WHERE gr.par IS NULL AND a.uid=?1 AND b.uid!=?1', uid).map(r => r.x)].filter(x => !this.bloq(uid, x))); }
@@ -326,9 +335,9 @@ const ACOES = {
     const u = this.um('SELECT id,sal,hash FROM u WHERE chave=?', k), h = await senhaHash(String(m.senha || '').slice(0, 100), u ? u.sal : 'x'); if (!u || !igual(h, u.hash)) erro('Nome ou senha não conferem.'); return this.abre(u.id, ws);
   }, 1),
   token: acao(async function (m, _, ws) { const s = this.um('SELECT uid FROM s WHERE h=?', await sha(String(m.tok || ''))); if (!s) return { invalido: 1 }; return this.liga(s.uid, ws); }, 1),
-  convite: acao(function (m) { const gr = this.um('SELECT * FROM gr WHERE cod=?', String(m.cod || '').toUpperCase()); if (gr) { if (!m.v) erro('Atualize o aplicativo para entrar no grupo.'); return { grupo: gr.nome, cod: gr.cod, n: this.gente(gr.id).length, de: { nome: this.nome(gr.dono) } }; }
+  convite: acao(function (m) { if (/^0/.test(m.cod)) erro('Este link é para assistir a uma partida. Feche e abra o app para atualizar.'); const gr = this.um('SELECT * FROM gr WHERE cod=?', String(m.cod || '').toUpperCase()); if (gr) { if (!m.v) erro('Atualize o aplicativo para entrar no grupo.'); return { grupo: gr.nome, cod: gr.cod, n: this.gente(gr.id).length, de: { nome: this.nome(gr.dono) } }; }
     const g = this.um('SELECT * FROM g WHERE cod=? AND st=0 AND criado>?', String(m.cod || '').toUpperCase(), Date.now() - DIA); if (!g) erro('Este desafio já foi usado ou expirou. Peça outro link.'); return this.convite(g); }, 1),
-  async sair(m, uid, ws) { this.q('DELETE FROM s WHERE h=?', await sha(String(m.tok || ''))); this.larga(ws); const a = ws.deserializeAttachment(); delete a.uid; ws.serializeAttachment(a); if (!this.online(uid)) this.presenca(uid); },
+  async sair(m, uid, ws) { this.q('DELETE FROM s WHERE h=?', await sha(String(m.tok || ''))); this.larga(ws); const a = ws.deserializeAttachment(); delete a.uid; ws.serializeAttachment(a); this.mapa = null; if (!this.online(uid)) this.presenca(uid); },
   async excluir(m, uid) {
     if (!this.limite('x' + uid, 5, 10 * MIN)) erro('Muitas tentativas. Espere 10 minutos.'); const u = this.um('SELECT sal,hash FROM u WHERE id=?', uid); if (!igual(await senhaHash(String(m.senha || '').slice(0, 100), u.sal), u.hash)) erro('A senha não confere.');
     const g = this.jogo(uid); if (g) this.fim(this.viva(g.id).g, g.w === uid ? 'b' : 'w', 'desistência'); const am = this.amigos(uid);
@@ -336,7 +345,7 @@ const ACOES = {
     for (const { gr } of this.q('SELECT gr FROM gm WHERE uid=?', uid)) this.tira(gr, uid, `${this.nome(uid)} saiu do grupo`); this.q('DELETE FROM ms WHERE uid=?', uid); this.q('DELETE FROM vo WHERE uid=?', uid); this.q('DELETE FROM pr WHERE uid=?', uid); this.q('DELETE FROM hp WHERE uid=?', uid); this.q('DELETE FROM jor WHERE uid=?', uid);
     for (const [t, c] of [['u', 'id'], ['s', 'uid']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, uid); this.q('DELETE FROM a WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM b WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM g WHERE st=0 AND (dono=?1 OR alvo=?1)', uid);
     for (const r of this.q('SELECT id,chat FROM g WHERE w=?1 OR b=?1', uid)) this.q('UPDATE g SET chat=? WHERE id=?', JSON.stringify(JSON.parse(r.chat).filter(x => x[0] !== uid)), r.id);
-    for (const w of this.ctx.getWebSockets()) if (this.eu(w) === uid) { const a = w.deserializeAttachment(); delete a.uid; w.serializeAttachment(a); } am.forEach(x => this.lista(x));
+    for (const w of this.ctx.getWebSockets()) if (this.eu(w) === uid) { const a = w.deserializeAttachment(); delete a.uid; w.serializeAttachment(a); } this.mapa = null; am.forEach(x => this.lista(x));
   },
   chess(m, uid) { const c = String(m.chess || '').trim(); if (c && !/^[\w-]{1,40}$/.test(c)) erro('Nome do Chess.com inválido.'); this.q('UPDATE u SET chess=? WHERE id=?', c, uid); this.lista(uid); },
   nivel(m, uid) { const u = this.um('SELECT niv,v+e+d n FROM u WHERE id=?', uid), p = [750, 1150, 1550][m.n]; if (!p) erro('Escolha uma das opções.'); if (!u.niv && !u.n) { this.q('UPDATE u SET pts=? WHERE id=?', p, uid); this.lista(uid); for (const x of this.amigos(uid)) this.lista(x); } },
@@ -458,11 +467,14 @@ const ACOES = {
 
   // ---------- assistir ----------
   vivas(m, uid) { const s = this.turma(uid); return this.q('SELECT * FROM g WHERE st=1 ORDER BY id DESC LIMIT 200').filter(g => g.w !== uid && g.b !== uid && (s.has(g.w) || s.has(g.b))).slice(0, 12).map(g => ({ id: g.id, w: this.pessoa(g.w), b: this.pessoa(g.b), tempo: this.tc(g), n: g.lances ? g.lances.split(' ').length : 0, fen: this.viva(g.id).c.fen(), tor: g.tor ? this.um('SELECT nome FROM tor WHERE id=?', g.tor)?.nome : undefined })); },
-  assistir(m, uid, ws) {
-    const v = this.viva(+m.g), { g } = v; if (g.w === uid || g.b === uid) erro('Esta partida é sua.'); const s = this.turma(uid); if (!s.has(g.w) && !s.has(g.b)) erro('Você só pode assistir a partidas de amigos e do seu grupo.'); if (this.bloq(uid, g.w) || this.bloq(uid, g.b)) erro('Esta partida não está disponível.');
-    this.esgotou(v); this.larga(ws); const x = this.viva(+m.g).g; if (x.st === 1) { ws.serializeAttachment({ ...ws.deserializeAttachment(), vendo: x.id }); this.contaPlateia(x.id); } return this.publico(x);
-  },
-  largar(m, uid, ws) { this.larga(ws); },
+  // com o código do link, qualquer pessoa assiste, mesmo sem conta; sem ele, só a turma
+  assistir: acao(function (m, uid, ws, at) {
+    let id = +m.g; if (m.c) { if (!this.limite('vt' + at.ip, 40, MIN)) erro('Muitos pedidos seguidos. Espere um pouco.'); id = this.um('SELECT id FROM g WHERE vt=?', String(m.c).toUpperCase())?.id; if (!id) erro('Este link não vale mais. Peça outro a quem está jogando.'); } else if (!uid) erro('Entre na sua conta.');
+    const v = this.viva(id), { g } = v; if (g.w === uid || g.b === uid) { if (m.c) return { sua: g.id }; erro('Esta partida é sua.'); } const s = m.c ? null : this.turma(uid); if (s && !s.has(g.w) && !s.has(g.b)) erro('Você só pode assistir a partidas de amigos e do seu grupo.'); if (uid && (this.bloq(uid, g.w) || this.bloq(uid, g.b))) erro('Esta partida não está disponível.');
+    this.esgotou(v); this.larga(ws); const x = this.viva(id).g; if (x.st === 1) { ws.serializeAttachment({ ...ws.deserializeAttachment(), vendo: x.id }); this.contaPlateia(x.id); } return { ...this.publico(x), n: this.nPlateia(x.id) };
+  }, 1),
+  largar: acao(function (m, uid, ws) { this.larga(ws); }, 1),
+  vlink(m, uid) { const { g } = this.minha(m.g, uid); if (g.st !== 1) erro('Esta partida já terminou.'); if (!g.vt) { g.vt = '0' + codigo().slice(1); this.q('UPDATE g SET vt=? WHERE id=?', g.vt, g.id); } return { cod: g.vt }; },
 
   // ---------- problema do dia ----------
   pdia: acao(function (m, uid) {
