@@ -1,10 +1,12 @@
 # Lance a Lance
 
-Xadrez com a sua turma: partidas online, grupos, torneios, problema do dia, bots e treinos, além do relatório das partidas públicas do Chess.com. A análise roda no aparelho; a parte social usa o servidor em `servidor/`.
+Xadrez com a sua turma: partidas online, grupos, torneios, problema do dia, bots e treinos, uma jornada de 180 etapas, além do relatório das partidas públicas do Chess.com. A análise roda no aparelho; a parte social usa o servidor em `servidor/`.
 
 - `npm install && npm run build`: gera `dist/index.html`, o aplicativo em um arquivo só. Abra com dois cliques ou publique em qualquer hospedagem estática. A pasta `dist` não fica no repositório.
 - O código fica em `src/`. Gere de novo depois de mudar algo.
 - `node tools-demo.js . 36`: recria as partidas de exemplo (leva uns 5 minutos).
+- `src/problemas.txt`: problemas do banco aberto do Lichess (CC0), escolhidos por `ferramentas/problemas.js`.
+- Fonte Montserrat (licença OFL, em `src/fontes/`).
 - `android/build.sh`: gera o APK em `dist/`. As ferramentas e variáveis necessárias estão no início do script. A chave de assinatura nunca vai para o repositório.
 - `android/pacote.sh`: prepara a atualização assinada da branch `download`, que o app instalado baixa sozinho.
 - Licença: GPL-3.0 (por causa do Stockfish e das peças). Se publicar o app, ofereça também o código-fonte.

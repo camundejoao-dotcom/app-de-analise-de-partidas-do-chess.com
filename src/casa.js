@@ -13,30 +13,33 @@ let alturaMax = innerHeight, largura = innerWidth; addEventListener('resize', ()
 const podeBaixar = () => SRV && !window.LalApp && !/iPhone|iPad|iPod/.test(navigator.userAgent), cartaoBaixar = () => podeBaixar() ? `<a class="bxa" href="${SRV}/baixar"><span class="bxi">${I('<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>')}</span><span><b>${/Android/.test(navigator.userAgent) ? 'Baixe o app para Android' : 'Leve para o seu Android'}</b><small>Receba um aviso quando desafiarem você</small></span></a>` : '';
 function inicio() { if (!SRV || ON.tok || ON.visita) return casa(); conta(!!store.get('teve', false)); }
 
-// A tela inicial é um tabuleiro: cada casa leva a uma parte do app.
+// Tela inicial: a jornada em destaque e um cartão para cada parte do app.
+let HOJE = null; // problema do dia, para a miniatura
 const CASAS = [
+  ['jornada', 'Sua jornada', 'n', () => jorResumo()],
   ['jogar', 'Jogar com amigos', 'q', s => { const n = s?.amigos.filter(a => a.on).length; return n ? plural(n, 'amigo online', 'amigos online') : 'Desafie alguém agora'; }, s => s ? s.convites.length : 0],
-  ['bots', 'Contra o computador', 'r', () => { const p = store.get('bot', null); return p ? `Continuar contra ${BOTS[p.n].nome}` : 'Oito níveis, sem internet'; }],
+  ['bots', 'Contra o computador', 'r', () => { const p = store.get('bot', null); return p ? `Continuar contra ${BOTS[p.n].nome}` : '40 níveis, sem internet'; }],
   ['problema', 'Problema do dia', 'n', s => { const d = s?.dia || diaLocal(); return d.feito ? (d.seq > 1 ? `Feito! ${d.seq} dias seguidos` : 'Feito! Volte amanhã') : d.seq ? `${plural(d.seq, 'dia seguido', 'dias seguidos')}, continue` : 'O mesmo para toda a turma'; }],
   ['grupos', 'Grupos', 'p', s => { const g = s?.grupos.find(g => g.novas && !g.mudo); return g ? g.nome : s?.grupos.length ? 'Conversa e torneios' : 'Junte a sua turma'; }, s => s ? s.grupos.reduce((a, g) => a + (g.mudo ? 0 : g.novas), 0) : 0],
-  ['treino', 'Treinar', 'b', () => 'Táticas, finais e aberturas'],
+  ['treino', 'Treinar', 'b', () => 'Táticas, finais, corrida e mais'],
   ['analise', 'Analisar partidas', 'k', () => S.user && !S.demo ? `De ${S.user}` : 'Do seu Chess.com']];
 function casa() {
   shell(`<div class="casa" id="ini"><section class="oi" id="oi"></section><div class="cw">${pedeAvisos()}<div id="inv"></div><div class="tabua" id="tabua"></div>${cartaoBaixar()}<div id="viva"></div></div></div>`);
-  if ($('#avz')) $('#avz').onclick = () => nativo('pede'); $('main').onclick = e => { if (e.target.closest('#cri')) { ON.visita = 0; route(); } else convitesClique(e); }; pintaCasa(true); if (ON.tok) buscaVivas();
+  if ($('#avz')) $('#avz').onclick = () => nativo('pede'); $('main').onclick = e => { if (e.target.closest('#cri')) { ON.visita = 0; route(); } else convitesClique(e); }; pintaCasa(true); if (ON.tok) buscaVivas(); if (SRV && !HOJE) pede('pdia').then(r => { HOJE = r.p || null; if ($('#ini')) pintaCasa(); }).catch(() => {});
 }
 function pintaCasa(nova) {
   const s = ON.st, e = minhaConta(), t = $('#tabua'); if (!t) return;
   $('#oi').innerHTML = e ? `<a href="#conta" class="ec" aria-label="Minha conta">${rosto(e, 'gr')}<span><b>${h(e.nome)}</b><small>${pontos(e)} pontos, ${plural(e.v, 'vitória', 'vitórias')}</small></span></a>${s?.jogo ? '<a class="btn y" href="#jogar-partida">Voltar para a partida</a>' : `<p class="rede" ${ON.pronto || !SRV ? 'hidden' : ''}>Conectando</p>`}` : `<span class="ec"><i class="p-wn" aria-hidden="true"></i><span><b>Lance a Lance</b><small>${SRV ? 'Você entrou sem conta' : 'Treine e entenda seus erros'}</small></span></span>${SRV ? '<button class="btn y" id="cri">Criar conta</button>' : ''}`;
   $('#inv').innerHTML = s ? convitesHtml(s) + cartaoNivel() : '';
-  t.innerHTML = CASAS.filter(c => SRV || !['jogar', 'grupos', 'problema'].includes(c[0])).map(([k, n, p, sub, nb], i) => { const b = nb?.(s) || 0; return `<a class="cz ${k === 'problema' && !(s?.dia || diaLocal()).feito ? 'y' : ''} ${nova ? 'cai1' : ''}" style="--i:${i}" href="#${k === 'bots' ? store.get('bot', null) ? 'jogar-bot' : 'jogar-bots' : k === 'analise' && S.user ? 'resumo' : k}"><b>${n}</b><small>${h(sub(s))}</small>${b ? `<em aria-label="${plural(b, 'novidade', 'novidades')}">${b > 99 ? '99+' : b}</em>` : ''}${ic('w' + p, 'pw')}${ic('b' + p, 'pb')}</a>`; }).join(''); pintaVivas();
+  const alvo = k => k === 'bots' ? store.get('bot', null) ? 'jogar-bot' : 'jogar-bots' : k === 'analise' && S.user ? 'resumo' : k, feito = (s?.dia || diaLocal()).feito;
+  t.innerHTML = CASAS.filter(c => SRV || !['jogar', 'grupos', 'problema'].includes(c[0])).map(([k, n, p, sub, nb], i) => { const b = nb?.(s) || 0; return `<a class="cz c-${k} ${k === 'problema' && !feito ? 'y' : ''} ${nova ? 'cai1' : ''}" style="--i:${i}" href="#${alvo(k)}">${k === 'problema' && HOJE ? `<span class="gb" data-f="${HOJE.fen}" data-l="${HOJE.last || ''}" data-v="${+(HOJE.fen.split(' ')[1] === 'b')}"></span>` : k === 'jornada' ? jorAnel() : ic('w' + p, 'pw')}<span class="ct"><b>${n}</b><small>${h(sub(s))}</small></span>${k === 'jornada' ? '<span class="btn y">Continuar</span>' : ''}${b ? `<em aria-label="${plural(b, 'novidade', 'novidades')}">${b > 99 ? '99+' : b}</em>` : ''}</a>`; }).join(''); $$('.gb', t).forEach(b => new Board(b, { fen: b.dataset.f, last: b.dataset.l ? [b.dataset.l.slice(0, 2), b.dataset.l.slice(2, 4)] : null, flip: b.dataset.v === '1', nocoord: true, mudo: true })); pintaVivas();
 }
 let VIVAS = [];
 async function buscaVivas() { try { VIVAS = await pede('vivas'); } catch { return; } pintaVivas(); if ($('#gtor')) faixaGrupo(); }
 function pintaVivas() {
   const e = $('#viva'); if (!e) return; const T = (ON.st?.grupos || []).filter(g => g.tor && g.tor.st < 2);
   e.innerHTML = `${T.length ? `<h2>Torneios</h2>${T.map(g => `<a class="gli" href="#jogar-t${g.tor.id}">${ic('wk', 'tk')}<span class="nm"><b>${h(g.tor.nome)}</b><small class="soft">${h(g.nome)}, ${g.tor.st ? 'em andamento, ' + falta(g.tor.fim) : 'inscrições abertas'}</small></span><span class="seta">Abrir</span></a>`).join('')}` : ''}${VIVAS.length ? `<h2>Ao vivo agora</h2><div class="vivas">${VIVAS.map(v => `<a class="vv" href="#jogar-v${v.id}"><span class="gb" data-f="${v.fen}"></span><span class="gi"><b>${h(v.w.nome)} x ${h(v.b.nome)}</b><span>${h(v.tor || tempoTxt(v.tempo))}, lance ${Math.max(1, Math.ceil(v.n / 2))}</span><u>Assistir</u></span></a>`).join('')}</div>` : ''}`;
-  $$('[data-f]', e).forEach(b => new Board(b, { fen: b.dataset.f, nocoord: true, mudo: true }));
+  $$('[data-f]', e).forEach(b => new Board(b, { fen: b.dataset.f, last: b.dataset.l ? [b.dataset.l.slice(0, 2), b.dataset.l.slice(2, 4)] : null, flip: b.dataset.v === '1', nocoord: true, mudo: true }));
 }
 const falta = t => { const m = Math.max(0, t - Date.now()), d = Math.round(m / 864e5), hr = Math.floor(m / 36e5); return m > 864e5 ? `termina em ${plural(d, 'dia', 'dias')}` : hr >= 1 ? `termina em ${plural(hr, 'hora', 'horas')}` : 'termina em menos de uma hora'; };
 
@@ -73,7 +76,7 @@ async function assiste(id) {
   const b = (k, i, t) => `<button data-${k}="1">${I(i)}<span>${t}</span></button>`;
   V.pinta = () => { if (VE !== V || !V.g) return; const H = V.c.history({ verbose: true }), n = H.length, v = passo ?? n, x = v ? H[v - 1] : null, baixo = vira ? 'b' : 'w'; bd.set({ fen: v === n ? V.c.fen() : v ? x.after : START, flip: vira, last: x && [x.from, x.to] }); $('#fb').innerHTML = faixa(V, baixo); $('#fc').innerHTML = faixa(V, vira ? 'w' : 'b'); for (const [e, c] of [['#fb', baixo], ['#fc', vira ? 'w' : 'b']]) $(e).classList.toggle('vez', V.g.st === 1 && V.c.turn() === c);
     $('#vs').textContent = V.g.st === 1 ? 'Assistindo ao vivo' : V.g.res === 'x' ? 'Partida anulada' : `${V.g.res === '=' ? 'Empate' : V.g[V.g.res].nome + ' venceu'}: ${V.g.como}`; if (V.g.st !== 1) $('#vn').textContent = 'Toque nos lances para rever.'; $('#ac').innerHTML = b('sai', '<path d="M15 5l-7 7 7 7"/>', 'Voltar') + b('gira', IC.gira, 'Virar') + b('som', IC[mudo ? 'mudo' : 'som'], mudo ? 'Sem som' : 'Som');
-    $('#mv').innerHTML = H.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button data-p="${i + 1}" aria-current="${i + 1 === v}">${h(m.san)}</button>`).join(''); const c = $('#mv [aria-current=true]'); if (c) $('#mv').scrollTo({ top: c.offsetTop - $('#mv').offsetTop - 60, left: c.offsetLeft - 120 }); tempoV(); };
+    $('#mv').innerHTML = H.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button data-p="${i + 1}" aria-current="${i + 1 === v}">${sanf(m.san, !(i % 2))}</button>`).join(''); const c = $('#mv [aria-current=true]'); if (c) $('#mv').scrollTo({ top: c.offsetTop - $('#mv').offsetTop - 60, left: c.offsetLeft - 120 }); tempoV(); };
   V.poe = g => { const fim = V.g?.st === 1 && g.st === 2; V.g = g; V.c = new Chess(); for (const l of g.lances.split(' ').filter(Boolean)) V.c.move(uci(l)); V.t = { w: g.tw, b: g.tb }; V.em = g.em; if (fim) som('empate'); V.pinta(); };
   V.lance = m => { const n = V.c.history().length; if (!V.g || m.n !== n) return void V.volta(); V.c.move(uci(m.u)); V.t = { w: m.tw, b: m.tb }; V.em = m.em; V.pinta(); };
   V.volta = async () => { try { const g = await pede('assistir', { g: id }); if (VE === V) V.poe(g); } catch (e) { if (VE !== V) return; if (/caiu|demorou|conexão/i.test(e.message)) return; falhou(e); location.hash = 'inicio'; } };

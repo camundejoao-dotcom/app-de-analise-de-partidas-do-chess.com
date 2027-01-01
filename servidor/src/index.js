@@ -74,6 +74,7 @@ export class Sala extends DurableObject {
       CREATE INDEX IF NOT EXISTS pr_uid ON pr(uid, dia);
       CREATE TABLE IF NOT EXISTS tor(id INTEGER PRIMARY KEY AUTOINCREMENT, gr INT, nome TEXT, dono INT, tempo TEXT, dias INT, st INT DEFAULT 0, criado INT, comeco INT, fim INT, camp TEXT DEFAULT '[]', tab TEXT);
       CREATE INDEX IF NOT EXISTS tor_gr ON tor(gr, id);
+      CREATE TABLE IF NOT EXISTS jor(uid INTEGER PRIMARY KEY, xp INT, et INT, x TEXT, t INT);
       CREATE TABLE IF NOT EXISTS ti(tor INT, uid INT, t INT, PRIMARY KEY(tor, uid)) WITHOUT ROWID;`);
     if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'tor')) this.sql.exec('ALTER TABLE g ADD COLUMN tor INT; CREATE INDEX g_tor ON g(tor);');
     if (!this.q('PRAGMA table_info(g)').some(c => c.name === 'dpb')) this.sql.exec('ALTER TABLE g ADD COLUMN dpb INT;');
@@ -312,7 +313,7 @@ const ACOES = {
   async excluir(m, uid) {
     if (!this.limite('x' + uid, 5, 10 * MIN)) erro('Muitas tentativas. Espere 10 minutos.'); const u = this.um('SELECT sal,hash FROM u WHERE id=?', uid); if (!igual(await senhaHash(String(m.senha || '').slice(0, 100), u.sal), u.hash)) erro('A senha não confere.');
     const g = this.jogo(uid); if (g) this.fim(this.viva(g.id).g, g.w === uid ? 'b' : 'w', 'desistência'); const am = this.amigos(uid);
-    for (const { gr } of this.q('SELECT gr FROM gm WHERE uid=?', uid)) this.tira(gr, uid, `${this.nome(uid)} saiu do grupo`); this.q('DELETE FROM ms WHERE uid=?', uid); this.q('DELETE FROM vo WHERE uid=?', uid); this.q('DELETE FROM pr WHERE uid=?', uid); this.q('DELETE FROM hp WHERE uid=?', uid);
+    for (const { gr } of this.q('SELECT gr FROM gm WHERE uid=?', uid)) this.tira(gr, uid, `${this.nome(uid)} saiu do grupo`); this.q('DELETE FROM ms WHERE uid=?', uid); this.q('DELETE FROM vo WHERE uid=?', uid); this.q('DELETE FROM pr WHERE uid=?', uid); this.q('DELETE FROM hp WHERE uid=?', uid); this.q('DELETE FROM jor WHERE uid=?', uid);
     for (const [t, c] of [['u', 'id'], ['s', 'uid']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, uid); this.q('DELETE FROM a WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM b WHERE de=?1 OR para=?1', uid); this.q('DELETE FROM g WHERE st=0 AND (dono=?1 OR alvo=?1)', uid);
     for (const r of this.q('SELECT id,chat FROM g WHERE w=?1 OR b=?1', uid)) this.q('UPDATE g SET chat=? WHERE id=?', JSON.stringify(JSON.parse(r.chat).filter(x => x[0] !== uid)), r.id);
     for (const w of this.ctx.getWebSockets()) if (this.eu(w) === uid) { const a = w.deserializeAttachment(); delete a.uid; w.serializeAttachment(a); } am.forEach(x => this.lista(x));
@@ -325,6 +326,14 @@ const ACOES = {
     const real = c.isCheckmate() ? (c.turn() === 'w' ? 'b' : 'w') : c.isGameOver() ? '=' : cor === 'w' ? 'b' : 'w', meus = Math.ceil((l.length - (cor === 'b' ? 1 : 0)) / 2); if (m.res !== real) erro('Partida inválida.'); if (meus < 8 && !c.isCheckmate()) erro('A partida foi curta demais para medir.');
     const des = real === '=' ? 0 : real === cor ? 200 : -200, peso = meus < 15 ? .2 : .4, q = Math.max(r - 500, Math.min(r + 500, deQualidade(acc))), est = (r + des) * (1 - peso) + q * peso, pts = Math.round(Math.max(400, u.n ? (est * 5 + u.pts * u.n) / (5 + u.n) : est));
     this.q('UPDATE u SET pts=?,niv=1 WHERE id=?', pts, uid); this.q('INSERT INTO hp VALUES(?,?,?)', uid, Date.now(), pts); this.lista(uid); for (const x of this.amigos(uid)) this.lista(x); return { pts, antes: Math.round(u.pts), falta: Math.max(0, PROV - u.n) };
+  },
+  // progresso da jornada: junta o que veio do aparelho com o que já estava na conta
+  jornada(m, uid) {
+    const TOT = 180, n = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0))), lim = p => { const f = {}; for (const [k, v] of Object.entries(p?.f || {}).slice(0, TOT)) if (/^\d{1,3}$/.test(k) && +k < TOT && n(v, 3)) f[+k] = n(v, 3); return { f, xp: n(p?.xp, 1e6), sq: n(p?.sq, 5000), ul: /^\d{4}-\d\d-\d\d$/.test(p?.ul) ? p.ul : '', ini: n(p?.ini, TOT - 15), rv: (Array.isArray(p?.rv) ? p.rv : []).filter(x => /^\w{5}$/.test(x)).slice(0, 40) }; };
+    const a = lim(m.p), l = this.um('SELECT x FROM jor WHERE uid=?', uid), b = l ? JSON.parse(l.x) : lim({}), r = { f: { ...b.f }, xp: Math.max(a.xp, b.xp), ini: Math.max(a.ini, b.ini), rv: a.xp >= b.xp ? a.rv : b.rv, ...(a.ul > b.ul || (a.ul === b.ul && a.sq > b.sq) ? { sq: a.sq, ul: a.ul } : { sq: b.sq, ul: b.ul }) };
+    for (const k in a.f) r.f[k] = Math.max(a.f[k], r.f[k] || 0); let et = r.ini; while (et < TOT && r.f[et]) et++;
+    this.q('INSERT INTO jor VALUES(?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET xp=excluded.xp,et=excluded.et,x=excluded.x,t=excluded.t', uid, r.xp, et, JSON.stringify(r), Date.now());
+    return { p: r, amigos: this.amigos(uid).map(x => { const j = this.um('SELECT xp,et FROM jor WHERE uid=?', x); return j && { ...this.pessoa(x), xp: j.xp, et: j.et }; }).filter(Boolean) };
   },
   hist(m, uid) { return this.q('SELECT t,pts FROM hp WHERE uid=? ORDER BY t DESC LIMIT 300', uid).reverse().map(r => [r.t, r.pts]); },
   buscar(m, uid) { const k = String(m.q || '').toLowerCase().replace(/[^a-z0-9_]/g, ''); if (k.length < 2) return []; return this.q("SELECT id FROM u WHERE chave>=?1 AND chave<?1||'~' AND id!=?2 ORDER BY chave LIMIT 6", k, uid).filter(r => !this.bloq(uid, r.id)).map(r => this.pessoa(r.id)); },

@@ -1,0 +1,11 @@
+// node ferramentas/problemas.js coleta.json  ->  src/problemas.txt
+// A coleta vem da API pública do Lichess (problemas em domínio público, CC0): [id, fen, último lance, solução, nível, temas]
+const fs = require('fs'), { Chess } = require('chess.js'); global.Chess = Chess; const { looseTarget } = require('../src/core.js');
+const T = { mateIn1: 'a', mateIn2: 'b', mateIn3: 'c', hangingPiece: 'd', fork: 'e', pin: 'f', skewer: 'g', discoveredAttack: 'h', backRankMate: 'i', deflection: 'j', attraction: 'k', trappedPiece: 'l', sacrifice: 'm', advancedPawn: 'n', promotion: 'o', pawnEndgame: 'p', rookEndgame: 'q', queenEndgame: 'r', doubleCheck: 's', defensiveMove: 't', kingsideAttack: 'u', intermezzo: 'v', clearance: 'w', quietMove: 'x', exposedKing: 'y', smotheredMate: 'z', endgame: 'A' };
+const L = JSON.parse(fs.readFileSync(process.argv[2])).map(([id, fen, last, sol, r, th]) => ({ id, fen, last, sol, r, t: th.map(x => T[x] || '').join('') })).filter(p => p.t && p.sol.split(' ').length < 8).sort((a, b) => a.r - b.r);
+// até 190 por faixa de 75 pontos, dando preferência aos temas mais raros dentro da faixa
+const faixa = new Map(); for (const p of L) { const k = Math.floor(p.r / 75); faixa.has(k) || faixa.set(k, []); faixa.get(k).push(p); }
+const out = []; for (const a of faixa.values()) { const n = {}; for (const p of a) for (const c of p.t) n[c] = (n[c] || 0) + 1; out.push(...a.map(p => [Math.min(...[...p.t].map(c => n[c])), p]).sort((x, y) => x[0] - y[0]).slice(0, 190).map(x => x[1])); }
+out.sort((a, b) => a.r - b.r); let so = 0; const lin = out.map(p => { const c = new Chess(p.fen), t = c.inCheck() ? null : looseTarget(p.fen); if (t) so++; return [p.id, p.fen.split(' ').slice(0, 4).join(' '), p.last, p.sol, p.r, p.t, t || ''].join('|'); });
+fs.writeFileSync('src/problemas.txt', lin.join('\n')); const c = {}; for (const p of out) for (const k of p.t) c[k] = (c[k] || 0) + 1;
+console.log(out.length, 'problemas,', so, 'com peça solta,', (fs.statSync('src/problemas.txt').size / 1e3 | 0) + ' kB', 'de', out[0].r, 'a', out[out.length - 1].r, JSON.stringify(Object.fromEntries(Object.entries(T).map(([a, b]) => [a, c[b]]))), [...faixa].map(([k, a]) => k * 75 + ':' + a.length).join(' '));

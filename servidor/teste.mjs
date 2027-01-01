@@ -75,6 +75,11 @@ await ok(b.p('bloquear', { uid: A.eu.id })); await falha(a2.p('amigo', { nome: '
   const T2 = (await ok(d.p('tcriar', { gr: G }))).id; await falha(a2.p('tfim', { to: T2 }), /criou/); await ok(c.p('tfim', { to: T2 })); await falha(d.p('tver', { to: T2 }), /não existe/);
   await ok(c.p('gfim', { gr: G })); await falha(c.p('tver', { to: T }), /não existe/); await ok(d.p('excluir', { senha: 'segredo5' })); await ok(e.p('excluir', { senha: 'segredo6' })); console.log('torneio, votação, assistir e problema ok');
 }
+{ // jornada: junta aparelhos e não deixa passar lixo
+  const J = (x, p) => ok(x.p('jornada', { p })); await J(a2, { f: { 0: 2, 1: 3 }, xp: 50, sq: 2, ul: '2026-01-02', ini: 0, rv: ['abc12'] });
+  const r = await J(a2, { f: { 0: 3, 999: 3, x: 1, 2: 9 }, xp: 20, sq: 1, ul: '2026-01-01', ini: 0 }); assert.deepEqual(r.p, { f: { 0: 3, 1: 3, 2: 3 }, xp: 50, ini: 0, rv: ['abc12'], sq: 2, ul: '2026-01-02' });
+  assert.deepEqual((await J(a2, {})).p, r.p); const v = (await J(c, { xp: 5 })).amigos.find(x => x.xp === 50); assert.equal(v.et, 3); console.log('jornada ok');
+}
 await falha(c.p('excluir', { senha: 'x' }), /confere/); await ok(c.p('excluir', { senha: 'segredo3' })); assert((await ok((await P()).p('token', { tok: C.tok }))).invalido);
 if (process.argv.includes('--tempo')) { const l = await ok(a2.p('link', { tempo: '3+2' })), x = await P(); await ok(x.p('criar', { nome: 'Dora' + k, senha: 'segredo4' })); await ok(x.p('jogar', { cod: l.cod })); await z(61500); assert.equal(a2.ult('jogo').g.res, 'x'); console.log('alarme do relógio ok'); }
 await ok(b.p('excluir', { senha: 'segredo2' })); await ok(a2.p('excluir', { senha: 'segredo1' })); // não deixa contas de teste para trás
