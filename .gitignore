@@ -10,3 +10,5 @@ dist/
 
 .wrangler
 .dev.vars
+android/libs-gradle/build/
+android/libs-gradle/.gradle/

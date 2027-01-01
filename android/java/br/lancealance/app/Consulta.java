@@ -8,11 +8,12 @@ import java.util.*;
 /** Pergunta ao servidor se há desafios ou pedidos de amizade. Java puro, testável fora do Android. */
 class Consulta {
     /** @return linhas {chave, título, texto}; null se a conta não vale mais. */
-    static List<String[]> busca(String srv, String tok) throws IOException {
+    static List<String[]> busca(String srv, String tok, String fcm) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(srv + "/avisos").openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setUseCaches(false);
         c.setRequestMethod("POST"); c.setDoOutput(true); c.setFixedLengthStreamingMode(0);
         c.setRequestProperty("Authorization", "Bearer " + tok);
+        if (fcm != null) c.setRequestProperty("X-Toque", fcm); // onde o servidor pode tocar este celular
         try {
             c.getOutputStream().close();
             int n = c.getResponseCode();

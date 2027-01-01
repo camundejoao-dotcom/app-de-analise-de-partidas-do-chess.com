@@ -1,0 +1,10 @@
+// Só baixa as bibliotecas do APK (notificações) e o R8, nas versões fixadas aqui: gradle -p android/libs-gradle baixa
+plugins { id 'jvm-ecosystem' }
+// prefere a versão Android de cada biblioteca; a comum (jvm) serve quando não há outra
+class Serve implements AttributeCompatibilityRule<String> { void execute(CompatibilityCheckDetails<String> d) { if (d.consumerValue == 'androidJvm' && d.producerValue == 'jvm') d.compatible() } }
+def kt = Attribute.of('org.jetbrains.kotlin.platform.type', String)
+dependencies { attributesSchema { attribute(kt) { compatibilityRules.add(Serve) } } }
+repositories { maven { url = 'https://dl.google.com/dl/android/maven2' }; mavenCentral() }
+configurations { app { attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)); attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, TargetJvmEnvironment.ANDROID)); attribute(kt, 'androidJvm') } }; r8; manif { attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)); attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM)) } } }
+dependencies { app 'com.google.firebase:firebase-messaging:26.0.3'; app 'androidx.core:core:1.13.1'; r8 'com.android.tools:r8:9.1.31'; manif 'com.android.tools.build:manifest-merger:31.13.0' }
+tasks.register('baixa', Sync) { into "$buildDir/libs"; into('app') { from configurations.app }; into('r8') { from configurations.r8 }; into('manif') { from configurations.manif }; duplicatesStrategy = 'fail' }

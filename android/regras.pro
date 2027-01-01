@@ -1,0 +1,4 @@
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,*Annotation*
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keep class br.lancealance.app.** { *; }
+-dontobfuscate
