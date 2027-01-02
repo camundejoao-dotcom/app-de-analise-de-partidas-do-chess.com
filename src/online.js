@@ -41,6 +41,14 @@ const acorda = async () => {
   try { const r = await pede('foco', { v: 1 }, true); clearTimeout(t); if (ON.ws !== w) return; if (r.eu) { OUVE.estado(r); lembra(); } if (ON.J) { acerta(); volta(); } } catch { if (ON.ws === w) { clearTimeout(t); religa(); } }
 };
 addEventListener('online', acorda); document.addEventListener('visibilitychange', () => { if (document.hidden) foco(); else acorda(); });
+// Durante a partida, confere a cada poucos segundos se está em dia. Na troca de Wi-Fi para 4G a conexão morre calada: o lance do adversário não chegaria até a pessoa mexer em algo.
+let pulsando = false;
+async function pulso() {
+  const w = ON.ws, J = ON.J, jogo = J && J.bd && J.g.st === 1; if (pulsando || document.hidden || !w || !ON.pronto || !(jogo || VE?.g?.st === 1)) return; pulsando = true;
+  const t = setTimeout(() => { pulsando = false; if (ON.ws === w) religa(); }, 2500);
+  try { const r = await pede(jogo ? 'toc' : 'hora', jogo ? { g: J.g.id } : {}, true); if (jogo && r && ON.ws === w && ON.J?.g.id === J.g.id && !ON.J.env && (r[0] !== ON.J.c.history().length || r[1] !== ON.J.g.st)) volta(); } catch {} finally { clearTimeout(t); pulsando = false; }
+}
+setInterval(pulso, 3000);
 const foco = () => { if (ON.pronto && ON.st) pede('foco', { v: document.hidden ? 0 : 1 }, true).catch(() => {}); };
 // Pedidos e desafios que chegaram com o app fechado aparecem em qualquer tela, uma vez. Em Início e Jogar eles já estão na página.
 const lembrados = new Set();
@@ -50,7 +58,11 @@ function lembra() {
 }
 async function pede(t, x = {}, cru) { for (let i = 0; !cru && !ON.pronto; i++) { liga(1); if (i > 40) throw Error('Sem conexão com o servidor. Confira sua internet.'); await new Promise(r => setTimeout(r, 200)); } return new Promise((ok, no) => { const id = ++ON.n; ON.pend.set(id, { ok, no }); setTimeout(() => { if (ON.pend.delete(id)) no(Error('O servidor demorou a responder. Tente de novo.')); }, 12000); try { manda({ t, id, ...x }); } catch { ON.pend.delete(id); no(Error('Sem conexão com o servidor.')); } }); }
 function sessao(r) { const antes = ON.tok; ON.st = r; store.set('eu', r?.eu || null); if (r) store.set('teve', true); ON.tok = r ? r.tok || ON.tok : null; aba.set(ON.tok); nativo('conta', r ? SRV : '', r ? ON.tok : ''); if (r || store.get('tok', null) === antes) store.set('tok', ON.tok); if (!r) ON.J = null; }
-async function volta() { const g = ON.J?.g; if (g && g.st === 1) { try { recebe(await pede('ver', { g: g.id }, true)); } catch {} } else if (ON.st?.jogo && S.view === 'jogar') { try { recebe(await pede('ver', { g: ON.st.jogo }, true)); } catch {} } }
+async function volta() { const g = ON.J?.g; if (g && g.st === 1) { try {
+    const r = await pede('ver', { g: g.id }, true), e = ON.J?.g.id === g.id ? ON.J.env : null, l = r.lances ? r.lances.split(' ') : [];
+    if (e && r.st === 1 && l.length === e.n && e.w === ON.ws) return; // resposta de antes do meu lance, que já está a caminho
+    recebe(r); ON.J.env = null; if (e && r.st === 1 && l.length === e.n) { const m = ON.J.c.moves({ verbose: true }).find(m => m.lan === e.u); if (m && ON.J.c.turn() === ON.J.eu) lanca(m); } // meu lance se perdeu na queda: manda de novo
+  } catch {} } else if (ON.st?.jogo && S.view === 'jogar') { try { recebe(await pede('ver', { g: ON.st.jogo }, true)); } catch {} } }
 
 // avisos que descem do topo em qualquer tela
 function aviso(html, botoes = [], dura = 6000, chave = '') {
@@ -148,7 +160,7 @@ function partida() {
   let certeza = 0; $('#mesa').addEventListener('click', e => { const q = s => e.target.closest(`[data-${s}]`), J = ON.J; let b; if (!J) return;
     if (q('som')) { mudo = !mudo; store.set('mudo', mudo); mesa(); } if (q('gira')) { J.flip = !J.flip; J.bd.set({ flip: J.flip }); mesa(); } if (b = q('desiste')) { if (Date.now() - certeza < 4000) { certeza = 0; pede('desistir', { g: id }).catch(falhou); } else { certeza = Date.now(); b.classList.add('conf'); b.querySelector('span').textContent = 'Confirmar?'; const d = b; setTimeout(() => { if (d.isConnected) mesa(); }, 4000); } }
     if (q('empate')) pede('empate', { g: id }).then(() => aviso('Empate proposto', [], 2500)).catch(falhou); if (q('sim')) pede('empate', { g: id }).catch(falhou); if (q('nao')) pede('empate', { g: id, nao: 1 }).catch(falhou);
-    if (b = q('p')) { J.passo = +b.dataset.p; mesa(); } if (q('final')) final(); if (b = q('plateia')) convidaPlateia(J, b); if (q('sai')) location.hash = 'jogar'; }); mesa(); conversa();
+    if (b = q('p')) { J.passo = +b.dataset.p === J.c.history().length ? null : +b.dataset.p; mesa(); } if (q('final')) final(); if (b = q('plateia')) convidaPlateia(J, b); if (q('sai')) location.hash = 'jogar'; }); mesa(); conversa();
 }
 // link para assistir: abre a partida ao vivo sem conta e sem precisar ser amigo
 async function convidaPlateia(J, b) {
@@ -171,7 +183,7 @@ function mesa() {
   if (viv && !(J.g.oferta && J.g.oferta !== ON.st.eu.id)) $('#of').innerHTML += `<p class="soft ritmo">${J.g.inc ? `Cada lance devolve ${J.g.inc / 1000} segundos ao seu relógio.` : 'Sem acréscimo de tempo por lance.'}</p><div class="conv cvv"><p>${J.plateia ? `<b>${plural(J.plateia, 'pessoa assistindo', 'pessoas assistindo')}</b>` : 'Quer plateia?'}</p><button class="btn o" data-plateia="1">Convidar para assistir</button></div>`;
   $('#mv').innerHTML = H.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button data-p="${i + 1}" aria-current="${i + 1 === v}">${sanf(m.san, !(i % 2))}</button>`).join(''); const c = $('#mv [aria-current=true]'); if (c) $('#mv').scrollTo({ top: c.offsetTop - $('#mv').offsetTop - 60, left: c.offsetLeft - 120 });
 }
-function lanca(m) { const J = ON.J, n = J.c.history().length, k = J.eu; if (n >= 1) { J.t[k] = relogio(J, k) + J.g.inc; J.mais = J.g.inc ? { c: k, ate: performance.now() + 1400 } : null; } J.env = { n, a: Date.now() }; J.c.move({ from: m.from, to: m.to, promotion: m.promotion }); J.em = agora(); J.last = [m.from, m.to]; if (J.g.oferta !== ON.st.eu.id) J.g.oferta = null; mesa(); pede('lance', { g: J.g.id, n, u: m.lan }).catch(e => { if (!/terminou|caiu|demorou/.test(e.message)) falhou(e); if (ON.pronto) volta(); }); }
+function lanca(m) { const J = ON.J, n = J.c.history().length, k = J.eu; if (n >= 1) { J.t[k] = relogio(J, k) + J.g.inc; J.mais = J.g.inc ? { c: k, ate: performance.now() + 1400 } : null; } J.env = { n, u: m.lan, a: Date.now(), w: ON.pronto ? ON.ws : null }; J.passo = null; J.c.move({ from: m.from, to: m.to, promotion: m.promotion }); J.em = agora(); J.last = [m.from, m.to]; if (J.g.oferta !== ON.st.eu.id) J.g.oferta = null; mesa(); pede('lance', { g: J.g.id, n, u: m.lan }).catch(e => { if (!/caiu|demorou|conexão/i.test(e.message)) { if (J.env?.n === n) J.env = null; if (!/terminou/.test(e.message)) falhou(e); } if (ON.pronto) volta(); }); const w = ON.ws; setTimeout(() => { if (ON.J?.g.id === J.g.id && ON.J.env?.n === n && ON.J.g.st === 1 && ON.ws === w && ON.pronto) religa(); }, 3000); }
 function conversa(novo) { const J = ON.J, l = $('#cl'); if (!J || !l) return; const M = J.g.chat; l.innerHTML = M.map(([u, t], i) => `<p class="${u === ON.st.eu.id ? 'eu' : ''} ${novo && i === M.length - 1 ? 'ent' : ''}">${h(t)}</p>`).join('') || '<span class="soft">Diga oi.</span>'; l.scrollTop = l.scrollHeight;
   if (novo) { const [u, t] = M[M.length - 1]; if (u !== ON.st.eu.id) { som('msg'); const r = l.getBoundingClientRect(); if (r.top > innerHeight - 60 || r.bottom < 0) { const f = $(J.flip === (J.eu === 'b') ? '#fc' : '#fb'), b = document.createElement('div'); $('.balao')?.remove(); b.className = 'balao ent'; b.textContent = t; f.append(b); setTimeout(() => b.remove(), 4000); } } } }
 // no fim, o rei de quem venceu ganha uma coroa
