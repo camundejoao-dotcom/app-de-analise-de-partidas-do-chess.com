@@ -4,7 +4,7 @@ const rostoG = (nome, c = '') => rosto({ nome: 'grupo ' + nome }, c), todas = ()
 const hhmm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), diaTxt = t => { const d = new Date(t), h0 = new Date(); h0.setHours(0, 0, 0, 0); return t >= h0 ? 'Hoje' : t >= h0 - 864e5 ? 'Ontem' : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }); };
 const quando = t => { const d = diaTxt(t); return d === 'Hoje' ? hhmm(t) : d === 'Ontem' ? d : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
 const link2 = s => h(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-const pontinho = () => { const s = ON.st, p = (k, v) => $(`nav [data-aba=${k}]`)?.classList.toggle('novo', !!v); p('grupos', todas().some(g => g.novas && !g.mudo)); p('jogar', s?.convites.length); };
+const pontinho = () => { const s = ON.st, p = (k, v) => $(`nav [data-aba=${k}]`)?.classList.toggle('novo', !!v); p('grupos', todas().some(g => g.novas && !g.mudo)); p('jogar', s?.convites.length || s?.pedidos.length); };
 const irGrupo = id => { if (location.hash === '#jogar-g' + id) route(); else location.hash = 'jogar-g' + id; };
 const abreConversa = uid => pede('conversa', { uid }).then(r => { irGrupo(r.id); return r.id; }).catch(falhou);
 const entraGrupo = cod => pede('gentrar', { cod }).then(r => { ON.convite = null; som('certo'); irGrupo(r.id); }).catch(falhou);

@@ -5,6 +5,7 @@ const entrando = () => shell('<section class="band"><h1>Entrando na sua conta</h
 function pintaTudo() { pontinho(); if ($('#lob')) salao(); if ($('#ini')) pintaCasa(); if ($('#gru')) meusGrupos(); if ($('#grupo') && GR) topoGrupo(); if ($('#cta')) pintaConta(); }
 function refaz() { // depois de conectar ou reconectar
   if (VE) return VE.volta(); if ($('#tor')) return torneio(+$('#tor').dataset.t, true); if ($('#ini') && ON.st) { buscaVivas(); return pintaTudo(); }
+  if (ON.st) pintaTudo(); // Jogar, Conversas e Conta também: o que chegou enquanto estava sem conexão precisa aparecer
   if (social() && !['#grupo', '#mesa', '#lob', '#cn', '#gru', '#cta', '#nvl', '#pdia', '#mbot', '.bots', '.moves'].some(s => $(s))) route(true);
 }
 // Com o teclado aberto a janela encolhe: a barra de baixo sai para não cobrir o que a pessoa escreve.

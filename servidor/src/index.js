@@ -506,7 +506,7 @@ const ACOES = {
     const v = this.viva(id), { g } = v; if (g.w === uid || g.b === uid) { if (m.c) return { sua: g.id }; erro('Esta partida é sua.'); } const s = m.c ? null : this.turma(uid); if (s && !s.has(g.w) && !s.has(g.b)) erro('Você só pode assistir a partidas de amigos e do seu grupo.'); if (uid && (this.bloq(uid, g.w) || this.bloq(uid, g.b))) erro('Esta partida não está disponível.');
     this.esgotou(v); this.larga(ws); const x = this.viva(id).g; if (x.st === 1) { ws.serializeAttachment({ ...ws.deserializeAttachment(), vendo: x.id }); this.contaPlateia(x.id); } return { ...this.publico(x), n: this.nPlateia(x.id) };
   }, 1),
-  foco(m, uid, ws) { const a = ws.deserializeAttachment(); if (m.v) delete a.oc; else a.oc = 1; ws.serializeAttachment(a); }, // app na tela ou em segundo plano
+  foco(m, uid, ws) { const a = ws.deserializeAttachment(); if (m.v) delete a.oc; else a.oc = 1; ws.serializeAttachment(a); if (m.v) return this.estado(uid); }, // app na tela (recebe tudo de novo) ou em segundo plano
   largar: acao(function (m, uid, ws) { this.larga(ws); }, 1),
   vlink(m, uid) { const { g } = this.minha(m.g, uid); if (g.st !== 1) erro('Esta partida já terminou.'); if (!g.vt) { g.vt = '0' + codigo().slice(1); this.q('UPDATE g SET vt=? WHERE id=?', g.vt, g.id); } return { cod: g.vt }; },
 

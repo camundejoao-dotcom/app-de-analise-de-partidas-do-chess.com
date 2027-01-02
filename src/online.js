@@ -16,14 +16,27 @@ if (canal) canal.onmessage = e => { if (e.data.usa && e.data.usa === ON.tok) can
 const outraUsa = t => new Promise(r => { if (!canal) return r(false); const f = e => { if (e.data.uso === t) { canal.removeEventListener('message', f); r(true); } }; canal.addEventListener('message', f); canal.postMessage({ usa: t }); setTimeout(() => { canal.removeEventListener('message', f); r(false); }, 200); });
 const manda = m => ON.ws.send(JSON.stringify(m));
 function liga(ja) {
-  if (!SRV || ON.ws || (!ON.tok && !ja)) return; const w = ON.ws = new WebSocket(SRV.replace(/^http/, 'ws') + '/ws'); let vivo = Date.now(), ped = 0, pi;
-  w.onopen = async () => { ON.espera = 1000; vivo = Date.now(); acerta(); pi = setInterval(() => { if (ped > vivo && Date.now() - ped > 10000) return w.close(); ped = Date.now(); try { w.send('ping'); } catch {} }, 15000); let caiu = false; if (ON.tok) { try { const r = await pede('token', { tok: ON.tok }, true); if (r.invalido) { sessao(null); caiu = true; } else { ON.st = r; store.set('eu', r.eu); aba.set(ON.tok); nativo('conta', SRV, ON.tok); await volta(); } } catch {} } if (ON.ws !== w) return; ON.pronto = true; rede(); if (document.hidden) foco(); if (caiu) { if (social()) route(true); return; } if (GR && naTela(GR.id)) atualiza(); refaz(); };
+  if (!SRV || ON.ws || (!ON.tok && !ja)) return; const w = ON.ws = new WebSocket(SRV.replace(/^http/, 'ws') + '/ws'); w.desde = Date.now(); let vivo = Date.now(), ped = 0, pi;
+  w.onopen = async () => { ON.espera = 1000; vivo = Date.now(); acerta(); pi = setInterval(() => { if (ped > vivo && Date.now() - ped > 10000) return w.close(); ped = Date.now(); try { w.send('ping'); } catch {} }, 15000); let caiu = false; if (ON.tok) { try { const r = await pede('token', { tok: ON.tok }, true); if (r.invalido) { sessao(null); caiu = true; } else { ON.st = r; store.set('eu', r.eu); aba.set(ON.tok); nativo('conta', SRV, ON.tok); await volta(); } } catch {} } if (ON.ws !== w) return; ON.pronto = true; rede(); if (document.hidden) foco(); if (caiu) { if (social()) route(true); return; } if (GR && naTela(GR.id)) atualiza(); refaz(); lembra(); };
   w.onmessage = e => { vivo = Date.now(); if (e.data === 'pong') return; const m = JSON.parse(e.data); if (m.t === 'r') { const p = ON.pend.get(m.id); ON.pend.delete(m.id); if (p) m.erro ? p.no(Error(m.erro)) : p.ok(m.ok); } else (OUVE[m.t] || (() => {}))(m); };
   w.onclose = () => { clearInterval(pi); if (ON.ws !== w) return; ON.ws = null; ON.pronto = false; for (const p of ON.pend.values()) p.no(Error('A conexão caiu. Tente de novo.')); ON.pend.clear(); rede(); setTimeout(() => liga(VE?.cod), ON.espera); ON.espera = Math.min(ON.espera * 1.7, 15000); };
 }
 const rede = () => $$('.rede').forEach(e => e.hidden = ON.pronto || !ON.tok);
-addEventListener('online', () => { ON.espera = 1000; liga(); }); document.addEventListener('visibilitychange', () => { foco(); if (!document.hidden) { liga(); if (ON.J && ON.pronto) { acerta(); volta(); } } });
+// Em segundo plano o celular congela a conexão sem avisar: ela parece aberta, mas nada chega. Ao voltar, o app pede tudo de novo; sem resposta logo, troca de conexão.
+const religa = () => { const w = ON.ws; ON.espera = 50; if (!w) return liga(); w.onclose(); w.onmessage = null; try { w.close(); } catch {} };
+const acorda = async () => {
+  const w = ON.ws; if (!w || !ON.pronto || !ON.st) { if (w && Date.now() - w.desde > 4000) return religa(); ON.espera = 50; return liga(); }
+  const t = setTimeout(() => { if (ON.ws === w) religa(); }, 1800);
+  try { const r = await pede('foco', { v: 1 }, true); clearTimeout(t); if (ON.ws !== w) return; if (r.eu) { OUVE.estado(r); lembra(); } if (ON.J) { acerta(); volta(); } } catch { if (ON.ws === w) { clearTimeout(t); religa(); } }
+};
+addEventListener('online', acorda); document.addEventListener('visibilitychange', () => { if (document.hidden) foco(); else acorda(); });
 const foco = () => { if (ON.pronto && ON.st) pede('foco', { v: document.hidden ? 0 : 1 }, true).catch(() => {}); };
+// Pedidos e desafios que chegaram com o app fechado aparecem em qualquer tela, uma vez. Em Início e Jogar eles já estão na página.
+const lembrados = new Set();
+function lembra() {
+  if (document.hidden || !ON.st || $('#mesa')) return; const mostra = (l, k, f) => { const n = (l || []).filter(x => !lembrados.has(k(x))); n.forEach((x, i) => { if (naPagina || i < 2) lembrados.add(k(x)); if (!naPagina && i < 2) f(x); }); }, naPagina = $('#inv');
+  mostra(ON.st.convites, c => 'c' + c.cod, c => avisoDesafio(c)); mostra(ON.st.pedidos, p => 'p' + p.id, avisoPedido);
+}
 async function pede(t, x = {}, cru) { for (let i = 0; !cru && !ON.pronto; i++) { liga(1); if (i > 40) throw Error('Sem conexão com o servidor. Confira sua internet.'); await new Promise(r => setTimeout(r, 200)); } return new Promise((ok, no) => { const id = ++ON.n; ON.pend.set(id, { ok, no }); setTimeout(() => { if (ON.pend.delete(id)) no(Error('O servidor demorou a responder. Tente de novo.')); }, 12000); try { manda({ t, id, ...x }); } catch { ON.pend.delete(id); no(Error('Sem conexão com o servidor.')); } }); }
 function sessao(r) { const antes = ON.tok; ON.st = r; store.set('eu', r?.eu || null); if (r) store.set('teve', true); ON.tok = r ? r.tok || ON.tok : null; aba.set(ON.tok); nativo('conta', r ? SRV : '', r ? ON.tok : ''); if (r || store.get('tok', null) === antes) store.set('tok', ON.tok); if (!r) ON.J = null; }
 async function volta() { const g = ON.J?.g; if (g && g.st === 1) { try { recebe(await pede('ver', { g: g.id }, true)); } catch {} } else if (ON.st?.jogo && S.view === 'jogar') { try { recebe(await pede('ver', { g: ON.st.jogo }, true)); } catch {} } }
@@ -35,6 +48,8 @@ function aviso(html, botoes = [], dura = 6000, chave = '') {
 }
 const falhou = e => aviso(h(e.message), [], 5000, 'erro'), aceita = cod => { som('lance'); return pede('jogar', { cod }).then(r => { ON.convite = null; if (r.espera) { aviso(`<b>${h(r.espera)}</b> não está com o app aberto. Mandei seu convite: a partida abre quando a pessoa aceitar.`, [], 9000); if (S.view === 'jogar') jogar(); else location.hash = 'jogar'; } else vai(r.jogo); }).catch(falhou); };
 const vai = () => { if (location.hash === '#jogar-partida') jogar('partida'); else location.hash = 'jogar-partida'; };
+const avisoDesafio = (c, tipo) => aviso(`<b>${h(c.de.nome)}</b> ${tipo === 'revanche' ? 'quer revanche' : c.tor ? `chama você para jogar por ${h(c.tor)}` : 'desafiou você'}: ${tempoTxt(c.tempo)}`, [['Jogar', () => aceita(c.cod)], ['Agora não', () => pede('recusar', { cod: c.cod }).catch(falhou)]], 45000, 'c' + c.de.id);
+const avisoPedido = p => aviso(`<b>${h(p.nome)}</b> quer ser seu amigo`, [['Aceitar', () => pede('aceitar', { uid: p.id }).catch(falhou)], ['Depois', () => {}]], 30000, 'p' + p.id);
 const OUVE = {
   estado(m) { ON.st = { ...ON.st, ...m }; if (m.eu) store.set('eu', m.eu); $$('.aviso').forEach(a => { const p = /^p(\d+)$/.exec(a.dataset.k); if (p && !m.pedidos.some(x => x.id === +p[1])) a.remove(); }); pintaTudo(); },
   jogo(m) { const novo = m.g.st === 1 && ON.J?.g.id !== m.g.id; recebe(m.g); if (novo) { som('comeco'); $$('.aviso').forEach(a => a.remove()); vai(); } },
@@ -44,8 +59,8 @@ const OUVE = {
   conexao(m) { const J = ON.J; if (J && J.g.id === m.g) { J.on = m.on; mesa(); } },
   aviso(m) {
     if (document.hidden && m.tipo !== 'recusado') nativo('avisa', m.c ? 'g' + m.c.id : m.gr ? 'n' + m.gr : 'a' + m.de.id, m.c ? `${m.c.de.nome} desafiou você` : m.tipo === 'grupo' ? `${m.de.nome} colocou você em um grupo` : m.tipo === 'pedido' ? `${m.de.nome} quer ser seu amigo` : `${m.de.nome} aceitou sua amizade`, m.c ? `Partida de ${tempoTxt(m.c.tempo)}. Toque para jogar.` : 'Toque para abrir.');
-    if (m.tipo === 'desafio' || m.tipo === 'revanche') { som('desafio'); const c = m.c; aviso(`<b>${h(c.de.nome)}</b> ${m.tipo === 'revanche' ? 'quer revanche' : c.tor ? `chama você para jogar por ${h(c.tor)}` : 'desafiou você'}: ${tempoTxt(c.tempo)}`, [['Jogar', () => aceita(c.cod)], ['Agora não', () => pede('recusar', { cod: c.cod }).catch(falhou)]], 45000, 'c' + c.de.id); }
-    if (m.tipo === 'pedido') { som('msg'); aviso(`<b>${h(m.de.nome)}</b> quer ser seu amigo`, [['Aceitar', () => pede('aceitar', { uid: m.de.id }).catch(falhou)], ['Depois', () => {}]], 15000, 'p' + m.de.id); }
+    if (m.tipo === 'desafio' || m.tipo === 'revanche') { som('desafio'); if (!document.hidden) lembrados.add('c' + m.c.cod); avisoDesafio(m.c, m.tipo); }
+    if (m.tipo === 'pedido') { som('msg'); if (!document.hidden) lembrados.add('p' + m.de.id); avisoPedido(m.de); }
     if (m.tipo === 'grupo') { som('msg'); aviso(`<b>${h(m.de.nome)}</b> colocou você no grupo <b>${h(m.nome)}</b>`, [['Abrir', () => irGrupo(m.gr)], ['Depois', () => {}]], 12000, 'gr' + m.gr); }
     if (m.tipo === 'aceito') { som('certo'); aviso(`Você e <b>${h(m.de.nome)}</b> agora são amigos`, [['Conversar', () => abreConversa(m.de.id)]], 5000); } if (m.tipo === 'recusado') aviso(`<b>${h(m.de.nome)}</b> não pode jogar agora`);
   }
