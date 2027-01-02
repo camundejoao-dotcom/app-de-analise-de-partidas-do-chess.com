@@ -78,7 +78,7 @@ await ok(b.p('bloquear', { uid: A.eu.id })); await falha(a2.p('amigo', { nome: '
 }
 { // jornada: junta aparelhos e não deixa passar lixo
   const J = (x, p) => ok(x.p('jornada', { p })); await J(a2, { f: { 0: 2, 1: 3 }, xp: 50, sq: 2, ul: '2026-01-02', ini: 0, rv: ['abc12'] });
-  const r = await J(a2, { f: { 0: 3, 999: 3, x: 1, 2: 9 }, xp: 20, sq: 1, ul: '2026-01-01', ini: 0 }); assert.deepEqual(r.p, { f: { 0: 3, 1: 3, 2: 3 }, xp: 50, ini: 0, rv: ['abc12'], sq: 2, ul: '2026-01-02' });
+  const r = await J(a2, { f: { 0: 3, 999: 3, x: 1, 2: 9 }, xp: 20, sq: 1, ul: '2026-01-01', ini: 0 }); assert.deepEqual(r.p, { f: { 0: 3, 1: 3, 2: 3 }, xp: 50, ini: 0, li: {}, rv: ['abc12'], sq: 2, ul: '2026-01-02' });
   assert.deepEqual((await J(a2, {})).p, r.p); const v = (await J(c, { xp: 5 })).amigos.find(x => x.xp === 50); assert.equal(v.et, 3); console.log('jornada ok');
 }
 { // conversa de duas pessoas: só entre amigos
