@@ -58,14 +58,20 @@ const faltaPecas = (p = jor()) => !p.li?.z && !p.f[0] && !p.ini;
 function pgJornada(b) {
   if (b === 'pecas' || (b === '0' && faltaPecas())) return teoria('z');
   if (/^\d+$/.test(b || '')) { const i = +b; if (i < TOT && jorAberta(i, jor())) return jor().li?.[i] || emPartida(i) ? aula(etapa(i)) : teoria(i); return void (location.hash = 'jornada'); } if (/^t\d+$/.test(b || '')) { const i = +b.slice(1); return i < TOT && jorAberta(i, jor()) ? teoria(i) : void (location.hash = 'jornada'); } if (/^p\d+$/.test(b || '') && +b.slice(1) > 0 && +b.slice(1) < NIVEIS.length) return prova(+b.slice(1));
+  const irn = /^n(\d+)$/.exec(b || ''); if (b === 'mapa') return pgBrasil();
   const p = jor(), novo = !p.xp && !p.ini && !store.get('jorv', 0), pts = ON.st?.eu.niv ? ON.st.eu.pts : 0, sug = pts ? Math.max(0, NIVEIS.findIndex(n => n.r[1] > pts) < 0 ? 11 : NIVEIS.findIndex(n => n.r[1] > pts)) : 0;
   if (novo) {
     shell(`<section class="band"><div class="jcom"><div class="papel tres"><div class="trio">${['luna', 'oriun', 'acerto'].map(k => gato(k, 'chega')).join('')}</div><div><h1>Eu sou o Oriun</h1><p>Em cada etapa eu explico uma ideia, e logo depois você pratica. A <b>Luna</b> conta as histórias, e o <b>Chiquinho</b> fica de olho nos seus lances. São ${NIVEIS.length} níveis e ${TOT} etapas, com um chefe no fim de cada nível. Com uma por dia, leva uns seis meses.</p></div></div><h2>Por onde você quer começar?</h2><div class="nvo" role="group" aria-label="Por onde começar">${[['wp', 'Começar do zero', 'Conheça o tabuleiro e cada peça.', 0], ['wn', 'Já sei as regras', 'Começa em peças soltas e mates simples.', 1], ...(sug > 1 ? [['wq', `Começar no nível ${sug + 1}`, `Combina com os seus ${pts} pontos.`, sug]] : [['wq', 'Já jogo sempre', 'Uma prova curta coloca você mais à frente.', 'p']])].map(([q, t, d, k]) => `<button data-ini="${k}">${ic(q)}<span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div></div></section>`);
     $('.nvo').onclick = e => { const x = e.target.closest('[data-ini]'); if (!x) return; store.set('jorv', 1); som('comeco'); if (x.dataset.ini === 'p') return void (location.hash = 'jornada-p4'); const q = jor(); q.ini = +x.dataset.ini * NE; jorSalva(q); jorSinc(); if (x.dataset.ini === '0') return void (location.hash = 'jornada-pecas'); route(); }; jorSinc().then(() => { if ($('.nvo') && (jor().xp || jor().ini)) route(); }); return;
   }
   shell(`<div class="jor" id="jor"><div class="jtop" id="jtop"></div><div class="jcorpo"><div class="jmapa"><div class="jtri" id="jtri"></div><div class="jpe" id="jpe" aria-live="polite"></div></div><aside class="jlado" id="jlado"></aside></div></div>`); jorSel = null; jorPinta(); jorSinc();
-  const a = $('#jtri .no.atual') || $('#jtri .no'); if (a) setTimeout(() => a.scrollIntoView({ block: 'center' }), 0); jorAnda(jorAtual(p));
+  const a = irn && $(`#jtri [data-et="${Math.min(+irn[1], NIVEIS.length - 1) * NE}"]`) || $('#jtri .no.atual') || $('#jtri .no'); if (irn && a) { jorSel = a.dataset.et; jorPe(); } if (a) setTimeout(() => a.scrollIntoView({ block: 'center' }), 0); jorAnda(jorAtual(p));
   $('#jtri').onclick = e => { const n = e.target.closest('[data-et]'); if (!n) return; som('tic'); jorSel = n.dataset.et; jorPe(); };
+}
+// o mapa do Brasil, com os doze níveis
+function pgBrasil() {
+  const p = jor(), at = Math.min(jorAtual(p), TOT - 1);
+  shell(`<div class="jor jbr"><div class="jcab"><div><small>${NIVEIS.length} níveis, ${TOT} etapas</small><h1>A jornada pelo Brasil</h1></div><a class="btn o" href="#jornada">Voltar</a></div>${PG.brasil(NIVEIS.map((N, u) => { const l = Array.from({ length: NE }, (_, k) => u * NE + k), f = l.filter(i => p.f[i] || i < (p.ini || 0)).length; return { n: N.n, feitas: f, fim: f === NE, at: Math.floor(at / NE) === u, ab: jorAberta(u * NE, p) }; }))}<p class="soft cred">Gravuras de Cassell’s Natural History e de Reptiles and Birds, livros do século XIX em domínio público, digitalizados pelo Project Gutenberg. As divisas dos biomas são aproximadas.</p></div>`);
 }
 // ao voltar de uma etapa concluída, o Oriun caminha até a próxima
 function jorAnda(at) { const g = $('.pg-g'), era = store.get('jorpos', at); store.set('jorpos', at); if (era !== at - 1 || !g?.dataset.r || calmo()) return; const r = g.dataset.r.split(' ').map(x => x.split(',')); g.animate(r.map(([x, y], i) => ({ left: x + '%', top: y + '%', transform: `rotate(${i === r.length - 1 ? 0 : i % 4 < 2 ? -4 : 4}deg)` })), { duration: 1700, delay: 350, fill: 'backwards', easing: 'ease-in-out' }); }
@@ -77,7 +83,7 @@ function jorPe() {
 }
 function jorPinta() {
   const p = jor(), at = jorAtual(p), o = ofensiva(p), S3 = Object.values(p.f).reduce((a, b) => a + b, 0), hoje = p.ul === hojeS();
-  $('#jtop').innerHTML = `<span>${o ? `<b>${o}</b> ${o === 1 ? 'dia' : 'dias'}` : 'Comece hoje'}</span><span><b>${p.xp.toLocaleString('pt-BR')}</b> passos</span><span><b>${S3}</b> ${S3 === 1 ? 'estrela' : 'estrelas'}</span>`;
+  $('#jtop').innerHTML = `${o ? `<span><b>${o}</b> ${o === 1 ? 'dia' : 'dias'}</span>` : ''}<span><b>${p.xp.toLocaleString('pt-BR')}</b> passos</span><span><b>${S3}</b> ${S3 === 1 ? 'estrela' : 'estrelas'}</span><a class="btn o" href="#jornada-mapa">Mapa</a>`;
   const est = i => p.f[i] ? 'feito' : !jorAberta(i, p) ? 'fech' : i === at && !faltaPecas(p) ? 'atual' : 'pulo';
   // o caminho sobe: o nível 1 fica embaixo, e o chefe espera no horizonte de cada paisagem
   $('#jtri').innerHTML = NIVEIS.map((N, u) => { const ini = u * NE, feitas = Array.from({ length: NE }, (_, k) => ini + k).filter(i => p.f[i] || i < (p.ini || 0)).length, ab = jorAberta(ini, p), et = Array.from({ length: NE }, (_, k) => { const E = etapa(ini + k), e = est(ini + k); return { n: E.t, e, id: ini + k, pc: pecaDe(E), rot: `Etapa ${k + 1}: ${E.t}${e === 'feito' ? ', concluída' : e === 'fech' ? ', fechada' : ''}` }; }); if (!u) et.unshift({ n: 'As peças e o tabuleiro', e: faltaPecas(p) ? 'atual' : p.li?.z ? 'feito' : 'pulo', id: 'z', rot: 'Primeira etapa: as peças e o tabuleiro' });
