@@ -53,7 +53,7 @@ Combine as ideias deste nível enquanto joga. Nos primeiros lances, siga a Itali
 #2.15 <
 Um plano para este chefe: abra com peões no centro, tire cavalos e bispos e proteja o rei. Depois espere. Ele deixa peças sem defesa com frequência, e cada uma vale a sua atenção. Quando tiver vantagem, troque peças iguais. Com o tabuleiro mais vazio, fica mais fácil dar o mate com duas torres ou o do corredor.
 #3.1
-> 4k3/8/3p4/8/1b3n2/8/8/3QK3|b4 f4|Os golpes duplos aparecem em todas as peças. Uma torre ataca duas peças na mesma fileira. Um bispo ataca em duas diagonais. A dama ataca em oito direções. O rei, no final, também faz garfo em duas peças pequenas.
+> 4k3/8/3p4/8/1b3n2/8/8/3Q2K1|b4 f4|Os golpes duplos aparecem em todas as peças. Uma torre ataca duas peças na mesma fileira. Um bispo ataca em duas diagonais. A dama ataca em oito direções. O rei, no final, também faz garfo em duas peças pequenas.
 ! 4k3/8/8/8/n4b2/8/8/3RK3 | d1d4 | Dê um garfo com a torre: ache a casa de onde ela ataca o cavalo de a4 e o bispo de f4. | Na fileira 4, a torre ataca para os dois lados. O bispo e o cavalo estão soltos, e as pretas só salvam um.
 Para um garfo dar lucro, três coisas precisam acontecer. Os alvos têm de valer mais do que a sua peça ou estar sem defesa. A sua peça não pode ser capturada na casa onde parou. E o adversário não pode ter uma resposta que salve os dois, como fugir de um deles dando xeque.
 #3.2
@@ -82,7 +82,7 @@ Os descuidos costumam vir em momentos parecidos. Logo depois de uma troca, porqu
 ! = | d3h7;g8h7 | O seu bispo está na frente da sua dama, na coluna “d”. Saia com um xeque e descubra o ataque à dama preta. | O rei capturou o bispo, e a dama preta de d5 está sozinha na coluna.
 ! = | d1d5 | Capture a dama. | Uma peça mal defendida puxou a dama preta para a frente da sua. Você já viu uma amostra do ataque descoberto, que volta no nível 5.
 #3.11
-Quando quiser um garfo, comece pelo fim. Imagine o cavalo já na casa do garfo e veja quem ele atacaria. Falta o rei? Procure um sacrifício que o puxe para lá. Falta a dama? Procure uma oferta que ela seja obrigada a capturar. Está tudo no lugar, mas uma peça protege a casa do garfo? Troque essa peça primeiro.
+Quando quiser um garfo, comece pelo fim. Imagine o cavalo já na casa do garfo e veja quem ele atacaria. Falta o rei? Procure um sacrifício, isto é, uma peça que você entrega de propósito, para puxá-lo até lá. Falta a dama? Procure uma oferta que ela seja obrigada a capturar. Está tudo no lugar, mas uma peça protege a casa do garfo? Troque essa peça primeiro.
 ? O garfo ficaria perfeito, mas um peão preto protege a casa onde o seu cavalo cairia. Qual é a melhor ideia? | Procurar um jeito de tirar ou desviar esse peão / Pular assim mesmo / Esquecer os garfos | Um golpe quase pronto é um bom plano. Muitas partidas se ganham arrumando o detalhe que falta.
 #3.12
 > 6k1/5ppp/8/8/8/8/1Q3PPP/6K1|b2b8|Calcule este sozinho antes de ler. A dama dá xeque em b8. As pretas têm alguma peça para bloquear? O rei tem casa? Nenhuma das duas coisas. Então é mate em um, e não é preciso procurar mais nada.
@@ -93,7 +93,7 @@ Anote os passos do cálculo: escolho um xeque, vejo todas as respostas, procuro 
 ? O seu bispo está solto em g5, e o seu cavalo está solto em c3. O que deve preocupar você? | Um lance que ataque os dois ao mesmo tempo / Nada, porque ninguém os ataca agora / Só o bispo | Duas peças soltas são o convite para um garfo de dama. Proteja uma delas, e o golpe perde a força.
 O jeito mais simples de não deixar peças soltas é fazer umas protegerem as outras. Cavalos que se defendem, um bispo apoiado por um peão, torres na mesma fileira. Você não precisa pensar nisso o tempo todo: basta conferir depois de cada troca e antes de cada ataque.
 #3.13
-> r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R|c4f7 f3e5 f3g5|Faça a busca nesta posição comum. Xeques: o bispo captura em f7. Capturas: o bispo em f7 e o cavalo em e5. Ameaças: o cavalo vai a g5 e ataca f7. São quatro ideias em poucos segundos.
+> r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R|c4f7 f3e5 f3g5|Faça a busca nesta posição comum. Xeques: o bispo captura em f7. Capturas: o bispo em f7 e o cavalo em e5. Ameaças: o cavalo vai a g5 e ataca f7. São três ideias em poucos segundos.
 Achar a ideia não é o mesmo que jogá-la. Aqui o xeque em f7 entrega um bispo por um peão e não ganha nada de volta. A lista serve para você não deixar passar nada. Depois dela vem o cálculo, e só então o lance.
 #3.14
 ! 8/6k1/8/2q5/5N2/8/7P/7K | f4e6 | Uma revisão dos garfos. Compare primeiro a cor das casas: o rei está em g7 e a dama em c5, as duas escuras. Então o garfo é possível. Ache o pulo. | De e6, o cavalo ataca g7 e c5. O rei sai do xeque, e você captura a dama.
@@ -104,10 +104,10 @@ Depois da abertura, muita gente joga sem rumo. Experimente esta lista curta. Pri
 Como enfrentar o Tico? Mantenha as peças protegidas umas pelas outras e vigie os cavalos dele. Quando ele fizer uma ameaça, não responda no susto: veja se dá para defender e, ao mesmo tempo, atacar alguma coisa. E use a cor das casas: se o seu rei e a sua dama estão em cores diferentes, nenhum cavalo ataca os dois juntos.
 #4.1
 > rnbqk2r/ppp2ppp/4pn2/3p4/1b1P4/2N1P3/PPP2PPP/R1BQKBNR|b4e1 c3|As cravadas aparecem já na abertura. Aqui o bispo preto de b4 prende o seu cavalo de c3, porque atrás dele está o seu rei. Enquanto isso durar, o cavalo não vigia d5 nem e4.
-Há três jeitos de sair de uma cravada. <b>Pôr uma peça no meio</b>, entre a peça presa e a de trás. <b>Tirar a peça de trás</b> da linha, por exemplo com o roque. Ou <b>expulsar quem crava</b>, atacando-o com um peão. Escolha o que também ajuda o seu desenvolvimento.
+Há três jeitos de sair de uma cravada. <b>Pôr uma peça no meio</b>, entre a peça presa e a de trás. <b>Tirar a peça de trás</b> da linha, por exemplo com o roque. Ou <b>expulsar quem crava</b>, atacando-o com um peão. Escolha o jeito que também tira uma peça sua de casa.
 ! = | c1d2,a2a3,g1e2 | Resolva esta cravada com um bom lance. | Com uma peça em d2, o cavalo fica livre. Com o peão em a3, o bispo preto precisa decidir se troca ou recua. Os dois caminhos servem.
 #4.2
-> 4k3/8/8/8/8/2b5/8/r3K2R|a1h1 e1|O espeto também acontece com você. A torre preta deu xeque pela primeira fileira, e atrás do seu rei está a sua torre de h1. O rei vai sair, e a torre fica para trás.
+> 4k3/8/8/8/8/8/8/r3K2R|a1h1 e1|O espeto também acontece com você. A torre preta deu xeque pela primeira fileira, e atrás do seu rei está a sua torre de h1. O rei vai sair, e a torre fica para trás.
 Como evitar? Olhe as linhas do seu rei. Se há uma peça sua sem defesa atrás dele, na mesma fileira, coluna ou diagonal, o perigo existe. Basta que as suas torres se protejam, ou que o rei saia da linha antes do xeque.
 ! 4q3/8/8/4k3/8/8/8/R5K1 | a1e1 | Agora é a sua vez de dar o golpe. Ache a linha em que o rei preto está na frente da dama. | O rei sai da coluna “e”, e a torre captura a dama em e8.
 #4.3
@@ -160,7 +160,7 @@ Contra este chefe, confira as linhas a cada lance: meu rei, minha dama e minhas 
 #2.5 <<
 {valores}Este quadro mostra quantos peões vale cada peça. Um cavalo ou um bispo vale três. Uma torre vale cinco. A dama vale nove. O rei fica fora da conta, porque, sem ele, a partida acaba.
 Use o quadro para decidir trocas. Some o que você entrega e o que recebe. Cavalo por bispo: três por três, troca igual. Torre por cavalo: você entrega cinco e recebe três, então perde dois. Duas torres por uma dama: dez por nove, quase igual.
-? Você pode entregar um cavalo e receber uma torre. Vale a pena? | Sim: entrego 3 e recebo 5 / Não: o cavalo vale mais / É uma troca igual | Trocar uma peça menor por uma torre se chama <b>ganhar a qualidade</b>. São dois pontos de vantagem.
+? Você pode entregar um cavalo e receber uma torre. Vale a pena? | Sim: entrego 3 e recebo 5 / Não: o cavalo vale mais / É uma troca igual | Trocar um cavalo ou um bispo por uma torre se chama <b>ganhar a qualidade</b>. São dois pontos de vantagem.
 #5.1
 > 5rk1/5ppp/8/8/8/2B5/8/Q5K1|c3g7 a1c3|Treine a imagem com esta posição. O bispo captura em g7. Guarde na cabeça: o peão sumiu, o bispo está em g7, a dama continua em a1. Se o rei capturar o bispo, a diagonal da dama fica aberta ou fechada?
 ? 5rk1/5ppp/8/8/8/2B5/8/Q5K1 | Depois de o bispo capturar em g7 e o rei capturar de volta, a sua dama dá xeque? | Sim: a diagonal de a1 a g7 ficou livre / Não: o bispo ainda está em c3 / Não: há um peão em f6 | O engano mais comum é esquecer que a casa de onde a peça saiu ficou vazia. Ao imaginar um lance, esvazie a casa antiga antes de preencher a nova.
@@ -223,9 +223,9 @@ Um roteiro que serve em quase qualquer partida: um peão no centro, um cavalo, o
 #6.2
 > RUYM|d2d4 b3f7|Esta é a posição principal da Ruy López, jogada milhares de vezes. As brancas vão avançar o peão da dama para d4, apoiado pelo de c3. O bispo de b3 olha para f7. As pretas têm peões avançados do lado da dama e vão lutar ali.
 ? = | Por que as brancas jogaram c3 antes de d4? | Para ter um peão no centro depois da troca / Para fechar a dama / Para dar xeque | É a mesma ideia da Italiana. Se as pretas capturarem em d4, o peão de c3 captura de volta. Um motivo entendido serve em mais de uma abertura.
-Um erro comum nas brancas é trocar o bispo pelo cavalo cedo e sem razão. Dois bispos juntos costumam valer um pouco mais do que bispo e cavalo, principalmente quando o centro abre. Troque quando receber algo por isso, como peões dobrados do adversário.
+Um erro comum nas brancas é trocar o bispo pelo cavalo cedo e sem razão. Dois bispos juntos costumam valer um pouco mais do que bispo e cavalo, principalmente quando o centro abre. Troque quando receber algo por isso, como deixar o adversário com dois peões na mesma coluna, os peões dobrados.
 #6.3
-> 6k1/5ppp/8/8/n7/2P5/1PP2PPP/6K1|a4b2 a4c3 a4b6 a4c5|Cavalos na borda também correm perigo. De a4, este cavalo tem só quatro casas, e duas estão vigiadas ou ocupadas por peões brancos. Mais um lance seu na hora certa, e ele não sai mais.
+> 6k1/5ppp/8/8/n7/2P5/1PP2PPP/2B3K1|a4b2 a4c3 a4b6 a4c5|Cavalos na borda também correm perigo. De a4, este cavalo tem só quatro casas, e duas estão vigiadas ou ocupadas por peões brancos. Mais um lance seu na hora certa, e ele não sai mais.
 Para prender uma peça, conte as saídas dela e feche uma por lance. A última fechada deve vir com ataque. E faça o mesmo com as suas: antes de levar um bispo ou um cavalo para longe, conte quantas saídas ele terá lá.
 ? Uma peça sua ficou presa e vai ser perdida. O que fazer? | Vendê-la caro: capturar um peão ou outra peça antes / Abandonar / Esperar a captura | Se a perda é certa, tire algum proveito. Um peão, um xeque, a destruição do abrigo do rei: qualquer coisa é melhor do que nada.
 #6.4
@@ -261,7 +261,7 @@ Todo sacrifício de atração precisa de um segundo lance concreto. Escreva na c
 ! = | h5f7 | Veja o que acontece quando ninguém defende f7. | O bispo de c4 protege a dama, e o rei não tem saída. Por isso a defesa certa era g6, ou a dama preta em e7 ou f6.
 Usar este golpe contra quem não o conhece dá vitórias rápidas, mas ensina pouco. Contra quem sabe se defender, você fica com a dama exposta e as peças em casa. Aprenda-o para reconhecê-lo, e nas suas partidas prefira desenvolver.
 #6.10 <
-Se sair da abertura com uma vantagem, qual é o próximo passo? Procure uma coluna aberta para as torres, uma casa forte no centro para um cavalo e um alvo para atacar. Se não achar nada disso, melhore a pior peça. A abertura entrega o bastão, e o meio-jogo continua a corrida.
+Se sair da abertura com uma vantagem, qual é o próximo passo? Procure uma coluna aberta para as torres, uma casa no centro onde nenhum peão ataque o seu cavalo e um alvo para atacar. Se não achar nada disso, melhore a pior peça. A abertura entrega o bastão, e o meio-jogo continua a corrida.
 #6.13
 > r3k2r/8/8/8/8/8/8/R3K2R|e1g1 e1c1|Algumas dúvidas comuns sobre o roque. A torre pode estar atacada? Pode. A torre pode passar por uma casa atacada? Pode, e isso só acontece no roque grande, na casa b1. A proibição vale para o rei.
 ? Seu rei levou um xeque no lance 5 e você bloqueou com um bispo. O rei não se mexeu. Ainda pode fazer o roque mais tarde? | Sim, porque o rei não andou / Não, o xeque tira o direito / Só o roque grande | O que tira o direito é mover o rei ou a torre. Um xeque só impede enquanto durar.
@@ -285,7 +285,7 @@ Um teste rápido para a oposição: os reis estão na mesma coluna, com uma casa
 #7.3
 > 8/8/8/P7/8/8/8/K5k1|a5a8 a8d8 d8d5|Desenhe o quadrado. O peão está em a5 e faltam três casas até a8. Conte três colunas para a direita: chega em d. O quadrado vai de a5 a d8. Se o rei preto entrar nele na vez dele, alcança o peão.
 Duas exceções para não errar a conta. Um peão que ainda está na casa inicial anda duas casas no primeiro lance, então conte o quadrado a partir da fileira 3. E, se houver uma peça ou um peão no caminho do rei, ele pode precisar de um lance a mais.
-? 8/7k/8/8/P7/8/8/K7 | O peão está em a4, e o rei preto em h7. É a vez das brancas. O rei alcança? O quadrado vai até a coluna “e”. | Não, está longe demais / Sim, com folga / Só se for a vez das brancas | O peão anda, e o quadrado diminui a cada lance. O rei preto precisaria já estar perto da coluna “e”.
+? 8/7k/8/8/P7/8/8/K7 | O peão está em a4, e o rei preto em h7. É a vez das brancas. O rei alcança? O quadrado vai até a coluna “e”. | Não, está longe demais / Sim, com folga / Só se o rei branco ajudar | O peão anda, e o quadrado diminui a cada lance. O rei preto precisaria já estar perto da coluna “e”.
 #7.4
 > 8/5P1k/8/6K1/8/8/8/8|f7f8 h7|Antes de pedir a dama, olhe o rei preto em h7. Se você promover a dama em f8, ele terá algum lance? As casas g8, h8, g7, g6 e h6 estão vigiadas. Ele não está em xeque e não pode andar.
 ! = | f7f8r | Promova à peça que ganha sem afogar. | Com a torre, a casa g7 fica livre para o rei preto, e a partida continua. Torre e rei contra rei você já sabe ganhar.
@@ -312,7 +312,7 @@ Depois de contar, olhe duas coisas. A minha dama nova dá xeque ao chegar? Se de
 #7.9 <
 Para chegar a um bom final, troque com critério. Com vantagem de material, troque <b>peças</b> e guarde <b>peões</b>. Em desvantagem, faça o contrário: troque peões e guarde peças, porque sem peões o adversário pode ficar sem como ganhar.
 #7.10
-> 8/8/8/8/8/5k2/6p1/6K1|g1 f3|Peças e afogamento: nos finais, o empate está sempre por perto. Aqui o rei branco, se for a vez dele, só pode ir para h2, e as pretas ganham. Com um rei na frente do peão e sem lances, seria empate.
+> 8/8/8/8/8/5k2/6p1/6K1|g1 f3|Cuidado com o afogamento, porque nos finais ele está sempre por perto. Aqui é a vez das brancas, e o rei branco ainda pode ir para h2. Se nem essa casa estivesse livre, ele não teria nenhum lance, e a partida acabaria empatada.
 Ao ganhar um final de dama, use a dama para duas coisas ao mesmo tempo: proteger o peão que avança e cobrir o seu rei dos xeques. O centro do tabuleiro é o melhor lugar para ela. Dali alcança quase tudo.
 ? O adversário dá xeques sem parar com a dama. Onde o seu rei se esconde melhor? | Perto do rei adversário ou atrás de peões, para responder com xeque ou troca / No canto, longe de tudo / No meio, sem nada em volta | Quando o seu rei está na mesma linha que o dele, bloquear com a sua dama pode dar xeque e forçar a troca. É o jeito clássico de acabar com a série.
 #7.12
@@ -365,7 +365,7 @@ A diferença entre <b>desocupação</b> e <b>ataque descoberto</b> é pequena. N
 ? A sua torre ocupa a casa de onde a sua dama daria mate. A torre pode sair com xeque ou pode recuar sem ameaçar nada. Qual lance escolher, e por quê? | Sair com xeque, para o adversário não ter tempo / Recuar, para não perder a torre / Tanto faz | Mesmo que a torre seja capturada, o que importa é o lance seguinte. Um lance livre para o adversário basta para ele fechar a casa do mate.
 Como achar esse golpe na partida? Imagine o mate sem a sua peça que atrapalha. Se ele funciona, a peça está no lugar errado. Liste todos os lances que ela pode fazer com xeque ou captura. Quase sempre são um ou dois, e um deles resolve.
 #8.7
-> GRECO|e4 d4|Complete a história da Italiana. As brancas jogaram c3 e d4, as pretas capturaram e responderam com d5 no centro. Depois das trocas, a posição é esta. O peão branco de d4 é isolado, mas as peças brancas têm caminhos livres.
+> GRECO|e4 d4|Complete a história da Italiana. As brancas jogaram c3 e d4, as pretas capturaram e responderam com d5 no centro. Depois das trocas, a posição é esta. O peão branco de d4 é isolado: não tem peões amigos nas colunas ao lado. Em troca, as peças brancas têm caminhos livres.
 O plano das brancas: fazer o roque, pôr uma torre na coluna “e” e usar a casa e5 para um cavalo. O plano das pretas: fazer o roque, manter uma peça em d5, na frente do peão, e trocar peças. Com menos peças, o peão isolado fica mais difícil de defender.
 ! = | e1g1,d1b3 | Jogue um lance natural para as brancas. | O roque e a dama em b3 são os mais comuns. Os dois continuam o plano: proteger o rei ou aumentar a pressão em d5 e f7.
 ? Um adversário respondeu à Italiana com um lance que você nunca viu, avançando um peão da ponta. O que fazer? | Seguir o meu plano: centro, peças e roque / Atacar esse peão na hora / Parar de jogar a abertura | Um peão na ponta não ajuda no centro. Use o lance que ele gastou para avançar d4 mais cedo ou completar o desenvolvimento antes dele.
@@ -437,14 +437,14 @@ Para se defender, olhe a diagonal que leva a g8. Se a dama do adversário estive
 Você raramente vai precisar deste mate inteiro. O que fica para as outras partidas é a força do par. Com dois bispos e a posição aberta, evite trocar um deles sem motivo. Com um bispo só, metade das casas do tabuleiro deixa de ser sua.
 #9.6
 Por que o rei não volta para h8 depois do xeque em g5? Porque ali a dama daria mate em h7, protegida pelo cavalo. E se ele sobe para g6? Vira alvo no meio do tabuleiro, com todas as peças brancas em volta. São três respostas, e quem sacrifica precisa conhecer as três.
-? Depois do xeque do cavalo em g5, o rei preto sobe para g6. O que as brancas devem fazer? | Trazer a dama com ameaça, sem correr atrás do rei com xeques soltos / Recuar tudo / Trocar as damas | A casa g4 costuma ser boa para a dama, porque ameaça um xeque descoberto do cavalo. A variante é mais difícil, e vale estudá-la antes de usar o golpe.
+? Depois do xeque do cavalo em g5, o rei preto sobe para g6. O que as brancas devem fazer? | Trazer a dama com ameaça, sem correr atrás do rei com xeques soltos / Recuar tudo / Trocar as damas | A casa g4 costuma ser boa para a dama, porque ameaça um xeque descoberto do cavalo. Essa sequência é mais difícil, e vale estudá-la antes de usar o golpe.
 Lista de condições para o presente de grego. Um bispo que alcança h7. Um cavalo que alcança g5. Uma dama que alcança h5. Nenhum cavalo preto capaz de ir a f6. E a casa g5 sem controle suficiente das pretas. Com as cinco, o golpe costuma ganhar. Com quatro, calcule muito bem.
 > r1bq1rk1/pp1nbppp/2n1p3/2ppP3/3P1P2/2NB1N2/PPP3PP/R1BQK2R|e7g5 d3h7 f3g5|Olhe o que muda aqui. O bispo preto está em e7 e vigia g5. Se o cavalo for até lá depois do sacrifício, será capturado. Às vezes ainda funciona, porque o peão de f4 captura de volta e abre a coluna “f”. Mas já é outro cálculo.
 #9.7
 > 3r2k1/5ppp/8/8/3q4/8/3Q1PPP/3R2K1|d2d4 d8d4|O lance do meio também serve para se defender. Quando o adversário captura uma peça sua, a vontade é capturar de volta. Antes disso, gaste alguns segundos: existe um xeque, ou uma ameaça maior, que melhore a minha captura seguinte?
 ! = | d2d4;d8d4 | Aqui as damas se encaram. Capture. | A torre preta capturou de volta, e parece tudo igual.
 ! = | d1d4 | Veja quem estava olhando a mesma coluna. | Você capturou uma torre de graça, porque a casa d4 tinha dois atacantes seus e só um defensor. Contar vale até no meio de uma troca.
-Quando o lance do meio falha? Quando o adversário responde com outro igual. Você dá um xeque antes de recapturar, ele responde ao xeque com um bloqueio que também ataca alguma coisa. Por isso calcule até a posição ficar quieta, sem capturas nem xeques pendentes.
+Quando o lance do meio falha? Quando o adversário responde com outro igual. Você dá um xeque antes de recapturar, ou seja, antes de capturar de volta, e ele responde ao xeque com um bloqueio que também ataca alguma coisa. Por isso calcule até a posição ficar quieta, sem capturas nem xeques pendentes.
 ? O adversário capturou o seu cavalo. Você pode recapturar agora ou dar um xeque antes. O xeque permite que ele salve a peça que capturou. O que fazer? | Recapturar logo / Dar o xeque / Tanto faz | O lance do meio só presta se, depois dele, a captura continuar possível. Se o xeque ajuda a peça dele a fugir, você perdeu um cavalo.
 #9.8
 > r1b1kbnr/pppp1ppp/2n5/8/3NP2q/8/PPP2PPP/RNBQKB1R|h4e4 d4b5 b1c3|Damas que saem cedo também são caçadas. Aqui a dama preta captura em e4 no próximo lance. As brancas não se importam: cada peça que sai vai atacar a dama ou ameaçar c7. Um peão por três lances de vantagem costuma ser um bom negócio.
@@ -589,7 +589,7 @@ Um hábito de Petrosian que você pode copiar: a cada lance do adversário, comp
 > 3r2k1/5ppp/8/8/3n4/8/3R1PPP/3Q2K1|d2d4 d8d4 d1d4|Compare com a mesma posição, mas com a torre na frente e a dama atrás. Agora a torre captura o cavalo, a torre preta captura de volta, e a dama captura por último. Você deu uma torre e recebeu um cavalo e uma torre.
 ! = | d2d4;d8d4 | Com a ordem certa, capture. | A torre preta capturou a sua.
 ! = | d1d4 | Complete. | Mesmas peças, mesmas casas, resultado oposto. Ao montar uma bateria para capturar algo, ponha a peça de menor valor na frente.
-E a recaptura? Quando o adversário captura uma peça sua, você costuma ter mais de um jeito de capturar de volta. Com um peão, você muda a estrutura. Com uma peça, ela muda de lugar. Escolha olhando o depois, não só a casa da captura.
+E a recaptura? Quando o adversário captura uma peça sua, você costuma ter mais de um jeito de capturar de volta. Com um peão, você muda o desenho dos seus peões. Com uma peça, ela muda de lugar. Escolha olhando o depois, não só a casa da captura.
 ? O adversário capturou o seu cavalo em f3. Você pode recapturar com a dama ou com o peão de g2. O seu rei está em g1. O que pesa na escolha? | A captura com o peão abre a coluna do meu rei / Nada, são iguais / A dama é mais bonita em f3 | Em geral a dama é melhor, porque mantém o abrigo inteiro. O peão às vezes serve, quando você quer a coluna “g” para as suas torres e o rei dele está daquele lado.
 Lembre também que recapturar não é obrigatório. Antes, procure um xeque, uma captura maior ou uma ameaça de mate. Se a peça que capturou não vai fugir, você pode ganhar outra coisa primeiro.
 #11.5
@@ -639,7 +639,7 @@ Um sinal de impaciência é avançar um peão só para “fazer alguma coisa”.
 ? Você pode capturar de volta com o peão da coluna “b” ou com o da coluna “d”, em c3. Uma regra antiga ajuda. Qual? | Capturar em direção ao centro / Capturar em direção à borda / Tanto faz | Peões perto do centro controlam casas mais importantes. Há exceções, quando a outra captura abre uma coluna útil, mas na dúvida vá para o centro.
 Defeitos de peões só contam se puderem ser atacados. Um peão isolado em uma coluna fechada, longe de tudo, quase não incomoda. O mesmo peão em uma coluna aberta, com uma torre na frente, é um problema sério. Olhe o defeito e pergunte quem chega até ele.
 #11.14
-Este nível falou de lances que não fazem barulho: o lance silencioso, a prevenção, o lance de espera, o bloqueio, a melhora da pior peça. Nenhum deles aparece na lista de xeques e capturas. É por isso que eles separam quem sabe táticas de quem sabe jogar.
+Este nível falou de lances que não fazem barulho: o lance silencioso, a prevenção, o lance de espera, o bloqueio, a melhora da pior peça. Nenhum deles aparece na lista de xeques e capturas. É por isso que eles separam quem sabe dar golpes de quem sabe jogar.
 ? Qual destas frases descreve melhor um lance de espera em um final? | Um lance que mantém tudo igual e passa a vez ao adversário / Um lance que ameaça mate / Um lance para descansar | Ele só funciona quando o outro lado piora ao jogar. Se o adversário também tem lances neutros, você apenas esperou.
 > RUYM|c1 b1d2 h2h3|Experimente os hábitos nesta posição que você já viu. O que as pretas querem? Talvez cravar o seu cavalo com o bispo em g4. O seu plano é avançar em d4. O lance h3, jogado por quase todos os grandes mestres, atende às duas coisas.
 ! = | h2h3,d2d4,a2a4,d2d3 | Jogue um bom lance para as brancas. | O lance h3 impede a cravada antes de ela existir, e d4 virá com mais força. Um lance silencioso pode ser o mais jogado de uma abertura inteira.
