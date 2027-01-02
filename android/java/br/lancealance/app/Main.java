@@ -30,6 +30,7 @@ public class Main extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         try {
             PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
             up = new Updater(new File(getFilesDir(), "atualizacao"), p.versionCode,
