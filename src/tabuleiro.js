@@ -27,7 +27,10 @@ class Board {
   segue() { const d = this.arr, r = d.el.parentNode.getBoundingClientRect(); this.el.classList.add('leva'); d.el.classList.add('drag'); d.el.parentNode.style.zIndex = 9; d.el.style.transform = `translate(${d.px - r.left - r.width / 2}px,${d.py - r.top - r.height / 2}px)`; }
   get live() { return this.o.onMove || this.o.onSquare || this.o.pre; }
   set(o) {
-    Object.assign(this.o, o); this.ch = new Chess(this.o.fen, { skipValidation: true }); if (!this.arr?.mv) this.sel = null; this.lm = this.o.onMove ? this.ch.moves({ verbose: true }) : []; if (!this.o.onMove && !this.o.pre) this.pm = null;
+    const a = this.o, pr = a.onMove && $('.promo', this.el), igual = this.ch && (!o.fen || o.fen === a.fen) && (!('onMove' in o) || !o.onMove === !a.onMove) && (!('flip' in o) || o.flip === a.flip); Object.assign(this.o, o); if (igual && pr) return; // nada mudou no tabuleiro: não fecha a escolha da promoção
+    this.ch = new Chess(this.o.fen, { skipValidation: true });
+    // um aviso ou o lance do adversário não podem soltar a peça que a pessoa já escolheu
+    if (!this.arr?.mv && !igual && !(this.sel && this.was?.[this.sel] && this.o.onMove && this.segura && (p => p && p.color + p.type === this.was[this.sel])(this.ch.get(this.sel)))) this.sel = null; this.segura = !!this.o.pre && !this.o.onMove; this.lm = this.o.onMove ? this.ch.moves({ verbose: true }) : []; if (!this.o.onMove && !this.o.pre) this.pm = null;
     const pm = this.pm; if (pm && this.o.onMove) { this.pm = null; const m = this.lm.find(m => m.from === pm[0] && m.to === pm[1] && (!m.promotion || m.promotion === 'q')); if (m) { this.ja = pm; this.draw(); setTimeout(() => { this.ja = null; if (!this.el.isConnected || !this.o.onMove || this.ch.fen() !== m.before) return; this.solto = m.to; this.o.onMove(m); }, 70); return; } }
     this.draw();
   }

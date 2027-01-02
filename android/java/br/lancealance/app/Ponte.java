@@ -23,6 +23,10 @@ public class Ponte {
         if (cima == null || baixo == null || !cima.matches("#[0-9a-f]{6}") || !baixo.matches("#[0-9a-f]{6}")) return;
         m.runOnUiThread(new Runnable() { @Override public void run() { m.getWindow().setStatusBarColor(android.graphics.Color.parseColor(cima)); m.getWindow().setNavigationBarColor(android.graphics.Color.parseColor(baixo)); } });
     }
+    /** Tela acesa enquanto há partida em andamento. */
+    @JavascriptInterface public void tela(final boolean acesa) {
+        m.runOnUiThread(new Runnable() { @Override public void run() { int f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (acesa) m.getWindow().addFlags(f); else m.getWindow().clearFlags(f); } });
+    }
     @JavascriptInterface public void pede() {
         m.runOnUiThread(new Runnable() { @Override public void run() {
             SharedPreferences p = Avisos.prefs(m);

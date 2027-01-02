@@ -1,6 +1,6 @@
 {
   "name": "lance-a-lance",
-  "version": "4.6.4",
+  "version": "4.7.0",
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": {
@@ -11,6 +11,6 @@
     "chess.js": "1.4.0",
     "stockfish": "19.0.2"
   },
-  "build": 32,
+  "build": 33,
   "servidor": "https://lance-a-lance.lancealance.workers.dev"
 }
