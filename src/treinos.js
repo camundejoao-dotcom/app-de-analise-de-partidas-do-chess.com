@@ -1,15 +1,4 @@
 // ---------- som: tudo sintetizado, sem arquivos ----------
-let AC = null; addEventListener('pointerdown', () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); AC.state === 'suspended' && AC.resume(); } catch {} }, true);
-function toque(f, t0, d, v = .12, tipo = 'sine', f2) { const t = AC.currentTime + t0, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .02); }
-function madeira(f, v, t0 = 0) { const t = AC.currentTime + t0, n = AC.sampleRate * .06 | 0, b = AC.createBuffer(1, n, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 5; const s = AC.createBufferSource(), q = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; q.Q.value = 1.4; g.gain.value = v; s.connect(q).connect(g).connect(AC.destination); s.start(t); toque(f / 5, t0, .07, v * .35, 'sine', f / 9); }
-const SONS = {
-  lance: () => madeira(1300, .75), captura: () => { madeira(900, .95); madeira(2100, .6, .045); }, xeque: () => { toque(880, .05, .16, .07, 'triangle'); toque(1175, .13, .2, .07, 'triangle'); },
-  certo: () => { toque(659, 0, .16, .09, 'triangle'); toque(988, .09, .3, .09, 'triangle'); }, errado: () => toque(210, 0, .24, .12, 'triangle', 140),
-  comeco: () => [392, 523, 659].forEach((f, i) => toque(f, i * .1, .28, .09, 'triangle')), vitoria: () => [523, 659, 784, 1047].forEach((f, i) => toque(f, i * .12, .5, .1, 'triangle')), derrota: () => [440, 370, 294].forEach((f, i) => toque(f, i * .17, .5, .09, 'triangle')),
-  empate: () => [440, 440].forEach((f, i) => toque(f, i * .18, .35, .08, 'triangle')), desafio: () => [784, 1047, 784, 1047].forEach((f, i) => toque(f, i * .13, .2, .09, 'triangle')), msg: () => toque(1320, 0, .1, .05, 'sine', 1560), tic: () => madeira(2600, .35)
-};
-let mudo = store.get('mudo', false);
-const som = k => { if (mudo || !AC || AC.state !== 'running') return; try { SONS[k](); } catch {} };
 
 const lousa = (t, sub, corpo) => { shell(`<section class="band">${tmenu()}<div class="stackv" style="gap:6px;margin:20px 0 24px"><h1>${t}</h1><p class="soft">${sub}</p></div>${corpo}</section>`); const c = $('.tmenu [aria-current]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - 60; };
 const voa = (el, t) => { const d = document.createElement('div'); d.className = 'voa'; d.textContent = t; el.append(d); d.animate([{ opacity: 0, transform: 'translate(-50%,10px) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-14px) scale(1.1)', offset: .25 }, { opacity: 0, transform: 'translate(-50%,-70px)' }], { duration: 1100, easing: 'ease-out' }).onfinish = () => d.remove(); };

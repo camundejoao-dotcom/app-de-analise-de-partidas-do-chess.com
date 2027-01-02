@@ -8,6 +8,7 @@ Xadrez com a sua turma: partidas online, grupos, torneios, problema do dia, bots
 - `src/problemas.txt`: problemas do banco aberto do Lichess (CC0), escolhidos por `ferramentas/problemas.js`.
 - Fonte Montserrat (licença OFL, em `src/fontes/`).
 - Estilos de peças Sertão, Cordel, Talho, Duas tintas e Gravura de traço: desenhos próprios, gerados por `ferramentas/pecas/gera.py` (GPL-3.0). As clássicas são de Colin M.L. Burnett.
+- Sons em `src/sons/`: gravações livres (CC0 e CC BY 3.0), com autores em `src/sons/CREDITOS.md`.
 - `android/build.sh`: gera o APK em `dist/`. As ferramentas e variáveis necessárias estão no início do script. A chave de assinatura nunca vai para o repositório.
 - `android/pacote.sh`: prepara a atualização assinada da branch `download`, que o app instalado baixa sozinho.
 - Licença: GPL-3.0 (por causa do Stockfish e das peças). Se publicar o app, ofereça também o código-fonte.
