@@ -27,9 +27,9 @@ function teoria(n) {
     const com = !!c; $('.aco').classList.toggle('semtab', !com); const pose = p.o || (p.j || p.s ? 'pata' : 'oriun');
     $('#papel').innerHTML = `${i ? '' : `<p class="atit">${tipo}<b>${h(tit)}</b></p>`}<div class="afala">${gato(pose, 'chega')}<div><small class="gn gn-${pose}">${nomeGato(pose)}</small><p>${p.t}</p><p class="acont" id="acont"></p></div></div><div class="aop" id="aop"></div><div class="afb" id="afb"></div><button class="btn" id="aseg" hidden></button>`; scrollTo(0, 0);
     if (!com) return pede(p); bd.was = null; const cs = p.c ? Object.fromEntries(p.c.split(' ').map(s => [s, 'nota'])) : {};
-    const ls = (p.v || '').split(' ').filter(Boolean); poe({ marks: cs }); if (!ls.length) { const s0 = bd.o.marks; pede(p); if (p.c) bd.set({ marks: { ...cs, ...(p.j ? {} : s0) } }); return; }
+    const ls = (p.v || '').split(' ').filter(Boolean); const sa = (p.a || '').split(' ').filter(Boolean).map(u => [u, '#ffaa00']), dica = { marks: cs, arrows: sa }; poe(ls.length ? {} : dica); if (!ls.length) { const s0 = bd.o.marks; pede(p); if (p.c) bd.set({ marks: { ...cs, ...(p.j ? {} : s0) } }); return; }
     // o Oriun mostra os lances; um toque em "Pular" vai direto ao fim
-    $('#acont').innerHTML = '<button class="txt" id="apula">Pular os lances</button>'; let q = 0; const acaba = () => { while (q < ls.length) c.move(UCI(ls[q++])); tl.forEach(clearTimeout); $('#acont').textContent = ''; poe(); pede(p); }, anda = () => { if (q >= ls.length) return acaba(); c.move(UCI(ls[q++])); poe(); dep(anda, 720); }; $('#apula').onclick = acaba; dep(anda, 600);
+    $('#acont').innerHTML = '<button class="txt" id="apula">Pular os lances</button>'; let q = 0; const acaba = () => { while (q < ls.length) c.move(UCI(ls[q++])); tl.forEach(clearTimeout); $('#acont').textContent = ''; poe(dica); pede(p); }, anda = () => { if (q >= ls.length) return acaba(); c.move(UCI(ls[q++])); poe(); dep(anda, 720); }; $('#apula').onclick = acaba; dep(anda, 600);
   }
   vai(0);
 }
