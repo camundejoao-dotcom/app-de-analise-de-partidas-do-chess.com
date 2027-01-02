@@ -84,7 +84,7 @@ function pintaConta() { const { eu, bloqueados } = ON.st; $('#eu').innerHTML = `
 let VE = null;
 async function assiste(id, cod) {
   liga(1); if (!ON.st && !cod) return ON.tok ? entrando() : conta(); shell(`<section class="band mesa" id="ve"><div class="jogo"><div class="tab"><div class="fx" id="fc"></div><div id="b"></div><div class="fx" id="fb"></div><div class="acoes a3" id="ac"></div></div><div class="lado"><div class="conv"><p><b id="vs">Abrindo a partida</b><br><span class="soft" id="vn"></span></p></div><div class="moves" id="mv"></div>${ON.st ? '' : '<div class="conv"><p><b>Quer jogar também?</b><br><span class="soft">É grátis: só nome e senha.</span></p><a class="btn y" style="text-decoration:none" href="#jogar">Criar conta</a></div>'}</div></div></section>`); document.body.classList.add('emjogo');
-  const V = VE = { id, cod, g: null, c: new Chess(), t: {}, em: 0, on: true, eu: null }, bd = new Board($('#b'), {}); let vira = false, passo = null; const iv = setInterval(() => tempoV(), 100);
+  const V = VE = { id, cod, g: null, c: new Chess(), t: {}, em: 0, on: true, eu: null }, bd = new Board($('#b'), {}); let vira = false, passo = null; const iv = setInterval(() => { confereHora(); tempoV(); }, 100);
   cleanup = () => { clearInterval(iv); document.body.classList.remove('emjogo'); if (VE === V) VE = null; if (ON.pronto) pede('largar').catch(() => {}); };
   const tempoV = () => { if (V.g) for (const c of 'wb') { const e = $('#rl' + c); if (!e) continue; const t = relogio(V, c), a = V.g.st === 1 && V.c.turn() === c; e.textContent = hora(t); e.classList.toggle('anda', a); e.classList.toggle('pouco', a && t < 20000); } };
   const b = (k, i, t) => `<button data-${k}="1">${I(i)}<span>${t}</span></button>`;
