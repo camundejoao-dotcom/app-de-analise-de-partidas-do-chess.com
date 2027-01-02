@@ -1,6 +1,7 @@
 // ---------- Oriun, o professor da jornada ----------
-// Oriun (preto, cachecol vinho) ensina; o colega laranja comenta o acerto e o erro. Imagens em src/gatos.
-const gato = (k, cls = '') => `<i class="gt gt-${k} ${cls}" role="img" aria-label="${k === 'acerto' || k === 'erro' ? 'O gato laranja' : 'Oriun, o gato professor'}"></i>`;
+// Oriun (preto, cachecol vinho) ensina; Luna (preta, cachecol amarelo) conta as histórias; Chiquinho (laranja) comenta acerto e erro. Imagens em src/gatos.
+const nomeGato = k => ({ luna: 'Luna', acerto: 'Chiquinho', erro: 'Chiquinho' })[k] || 'Oriun';
+const gato = (k, cls = '') => `<i class="gt gt-${k} ${cls}" role="img" aria-label="${nomeGato(k)}"></i>`;
 const UCI = s => ({ from: s.slice(0, 2), to: s.slice(2, 4), promotion: s[4] });
 const emPartida = i => { const g = BT?.jor && !BT.res ? BT : store.get('jorbot', null); return !!g && g.jor - 1 === i && !g.res; };
 // explicação da etapa; no fim, segue direto para os exercícios dela
@@ -11,7 +12,7 @@ function teoria(n) {
   const fecha = () => { morto = true; tl.forEach(clearTimeout); document.body.classList.remove('emjogo'); }; cleanup = fecha; const bd = new Board($('#b'), { promo: true }), dep = (f, t) => tl.push(setTimeout(() => !morto && f(), t));
   $('#asai').onclick = () => location.hash = 'jornada'; const fim = () => { fecha(); cleanup = null; const p = jor(); p.li = { ...p.li, [n]: 1 }; jorSalva(p); jorSinc(); history.replaceState(null, '', '#jornada-' + n); aula(E); }; $('#apl').onclick = fim;
   const ult = () => { const m = c?.history({ verbose: true }).pop(); return m ? [m.from, m.to] : null; }, poe = o => bd.set({ fen: c.fen(), flip, last: ult(), marks: {}, selos: {}, arrows: [], onMove: null, onSquare: null, ...o });
-  const fala = (g, t, s) => { const f = $('#afb'); f.className = `afb on ${g}`; f.innerHTML = `${gato(g === 'bem' ? 'acerto' : 'erro')}<p><b>${t}</b> ${s}</p>`; if (!calmo()) f.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 200); f.scrollIntoView({ block: 'nearest', behavior: calmo() ? 'auto' : 'smooth' }); };
+  const fala = (g, t, s) => { const f = $('#afb'); f.className = `afb on ${g}`; f.innerHTML = `${gato(g === 'bem' ? 'acerto' : 'erro')}<p><small class="gn">Chiquinho</small><b>${t}</b> ${s}</p>`; if (!calmo()) f.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 200); f.scrollIntoView({ block: 'nearest', behavior: calmo() ? 'auto' : 'smooth' }); };
   const segue = (t = 'Continuar') => { const b = $('#aseg'); b.hidden = false; b.textContent = k === pgs.length - 1 ? E.tipo === 'chefe' ? 'Enfrentar o chefe' : E.tipo === 'bot' ? 'Jogar a partida' : 'Agora é com você' : t; b.onclick = () => vai(k + 1); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', behavior: calmo() ? 'auto' : 'smooth' }); };
   const LV = ['Isso.', 'Certo.', 'Boa.', 'É essa.'], NV = ['Ainda não.', 'Essa não.', 'Quase.'], certo = p => { som('certo'); fala('bem', LV[k % 4], p.ok); segue(); }, errado = (p, s) => { tropecos++; som('errado'); fala('mal', NV[tropecos % 3], s || p.no || 'Pense mais um pouco.'); };
   function pede(p) {
@@ -24,7 +25,7 @@ function teoria(n) {
     if (i >= pgs.length) return fim(); k = i; const p = pgs[i]; tl.forEach(clearTimeout); tl = []; $('.abar i').style.width = Math.max(5, (i + 1) / pgs.length * 100) + '%';
     if (p.f === 0) c = null; else if (p.f) { c = new Chess(p.f === 'ini' ? undefined : p.f, { skipValidation: true }); for (const u of (p.l || '').split(' ').filter(Boolean)) c.move(UCI(u)); flip = !!p.p; }
     const com = !!c; $('.aco').classList.toggle('semtab', !com); const pose = p.o || (p.j || p.s ? 'pata' : 'oriun');
-    $('#papel').innerHTML = `${i ? '' : `<p class="atit">${tipo}<b>${h(tit)}</b></p>`}<div class="afala">${gato(pose, 'chega')}<div><p>${p.t}</p><p class="acont" id="acont"></p></div></div><div class="aop" id="aop"></div><div class="afb" id="afb"></div><button class="btn" id="aseg" hidden></button>`; scrollTo(0, 0);
+    $('#papel').innerHTML = `${i ? '' : `<p class="atit">${tipo}<b>${h(tit)}</b></p>`}<div class="afala">${gato(pose, 'chega')}<div><small class="gn gn-${pose}">${nomeGato(pose)}</small><p>${p.t}</p><p class="acont" id="acont"></p></div></div><div class="aop" id="aop"></div><div class="afb" id="afb"></div><button class="btn" id="aseg" hidden></button>`; scrollTo(0, 0);
     if (!com) return pede(p); bd.was = null; const cs = p.c ? Object.fromEntries(p.c.split(' ').map(s => [s, 'nota'])) : {};
     const ls = (p.v || '').split(' ').filter(Boolean); poe({ marks: cs }); if (!ls.length) { const s0 = bd.o.marks; pede(p); if (p.c) bd.set({ marks: { ...cs, ...(p.j ? {} : s0) } }); return; }
     // o Oriun mostra os lances; um toque em "Pular" vai direto ao fim

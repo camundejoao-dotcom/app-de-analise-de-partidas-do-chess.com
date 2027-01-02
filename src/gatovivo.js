@@ -1,7 +1,7 @@
 // ---------- os gatos se mexem: o mesmo desenho, deformado por uma malha (WebGL) ----------
 // Um só contexto desenha todos e copia para a tela de cada gato. Sem WebGL, ou com "reduzir movimento", fica a imagem parada.
 const GATOS = { // pescoço (x, y) e olhos fechados (x0, y0, x1, y1), em fração da imagem
-  oriun: [.46, .37, .2972, .1935, .6586, .2739], pata: [.47, .37, .2976, .1935, .6468, .2761], livro: [.47, .37, .2788, .1978, .6134, .2609], acerto: [.5, .45, .3136, .2326, .7143, .3478], erro: [.47, .36, .2836, .1978, .6269, .25] };
+  oriun: [.46, .37, .2972, .1935, .6586, .2739], pata: [.47, .37, .2976, .1935, .6468, .2761], luna: [.47, .37, .2734, .2022, .6404, .2935], acerto: [.5, .45, .3136, .2326, .7143, .3478], erro: [.47, .36, .2836, .1978, .6269, .25] };
 const GV = { l: new Set(), im: {}, M: .1, NX: 30, NY: 44 };
 function gvPrepara() {
   if (GV.gl !== undefined) return GV.gl; const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true }); GV.gl = gl || null; GV.cv = cv; if (!gl) return null;
