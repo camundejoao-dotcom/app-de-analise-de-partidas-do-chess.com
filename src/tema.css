@@ -107,3 +107,4 @@ body.emjogo .arod{z-index:65}
 .gt.vivo{background-image:none}.gt>canvas{position:absolute;bottom:0;left:50%;width:calc(min(100%,var(--gh,999px))*var(--gw));transform:translateX(-50%);max-width:none}.abo .gt>canvas,.gcx .gt>canvas{bottom:auto;top:-22%;width:190%}.gcx .gt>canvas{top:-4%;width:130%}.afb .gt,.afala .gt,.papel>.gt{aspect-ratio:.6}
 .gn{display:block;font:800 13px/1.3 Montserrat,sans-serif;color:#8a1f3a;margin-bottom:2px}.gn-luna{color:#7a4e00}.afb .gn{color:inherit}.jcom .papel.tres{display:grid;gap:14px}.jcom .papel .trio{display:flex;justify-content:center;align-items:flex-end;gap:6px}.trio .gt{width:96px}.trio .gt:nth-child(2){width:116px}
 @media (max-width:700px){.auo .aco:not(.semtab) .aop{gap:5px}.auo .aco:not(.semtab) .aop button{min-height:44px;padding-top:8px;padding-bottom:8px}.auo .aco:not(.semtab) .afala{margin-bottom:4px}}
+.conta{margin-top:10px}.pav{margin-top:8px;font-weight:600}.pav:empty{display:none}
