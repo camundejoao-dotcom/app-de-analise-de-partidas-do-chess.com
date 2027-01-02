@@ -33,6 +33,18 @@ function criaPasseio(t, n, rnd = Math.random) { const sq = () => 'abcdefgh'[Math
 // Passeio: as pretas não jogam; devolve ao terminar ou ao estourar o limite.
 // folga além do caminho mais curto: cresce com o tamanho do passeio
 const folga = m => m + Math.max(2, Math.ceil(m / 2));
+// "Qual peça está de graça?": o que dizer quando o toque não é a resposta. erro: só peça do adversário conta.
+function toqueSolta(fen, s) {
+  const c = new Chess(fen), p = c.get(s), eu = c.turn(), cor = eu === 'w' ? 'preta' : 'branca', art = k => k === 'r' || k === 'q' ? 'a' : 'o';
+  if (!p) return { t: 'Essa casa está vazia', s: `Toque em uma peça ${cor}.`, set: [] };
+  if (p.color === eu) { const a = [...new Set(c.moves({ square: s, verbose: true }).filter(m => m.captured).map(m => m.to))]; return { t: 'Essa peça é sua', s: a.length ? `As setas mostram o que ela pode capturar. Agora toque na peça ${cor} que está de graça.` : `Ela não captura nada agora. Toque na peça ${cor} que está de graça.`, set: a.map(z => s + z) }; }
+  if (p.type === 'p') return { t: 'Peões não contam aqui', s: `Procure uma peça ${cor} que não seja peão.`, set: [] };
+  if (p.type === 'k') return { t: 'O rei não pode ser capturado', s: `Procure outra peça ${cor}.`, set: [] };
+  const at = c.moves({ verbose: true }).filter(m => m.to === s), A = art(p.type), nome = `${A} ${PIECE[p.type]} de ${s}`;
+  if (!at.length) return { erro: 1, t: 'Essa não', s: `Nenhuma peça sua consegue capturar ${nome}.`, set: [] };
+  const r = new Chess(at[0].after).moves({ verbose: true }).find(m => m.to === s);
+  return { erro: 1, t: 'Essa não', s: r ? `Se você capturar ${nome}, ${art(r.piece)} ${PIECE[r.piece]} de ${r.from} captura de volta.` : 'Ela está defendida.', set: r ? [r.from + s] : [] };
+}
 function jogaPasseio(bd, P, limite, conta, fim) {
   let s = P.s, a = [...P.alvos], n = 0; const lado = (f, t) => f.replace(t === 'w' ? / b / : / w /, ` ${t} `).replace(/ \S+ \S+ \d+ \d+$/, ' - - 0 1');
   const mostra = (last, fen) => bd.set({ fen, last, flip: false, arrows: [], marks: {}, selos: {}, onSquare: null, pre: null, onMove: n < limite && a.length ? m => {
