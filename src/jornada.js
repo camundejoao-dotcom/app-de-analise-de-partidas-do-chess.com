@@ -77,7 +77,7 @@ function jorPe() {
 }
 function jorPinta() {
   const p = jor(), at = jorAtual(p), o = ofensiva(p), S3 = Object.values(p.f).reduce((a, b) => a + b, 0), hoje = p.ul === hojeS();
-  $('#jtop').innerHTML = `<span>${o ? `<b>${o}</b> ${o === 1 ? 'dia seguido' : 'dias seguidos'}` : 'Comece hoje'}</span><span><b>${p.xp.toLocaleString('pt-BR')}</b> passos</span><span><b>${S3}</b> de ${TOT * 3} estrelas</span>`;
+  $('#jtop').innerHTML = `<span>${o ? `<b>${o}</b> ${o === 1 ? 'dia' : 'dias'}` : 'Comece hoje'}</span><span><b>${p.xp.toLocaleString('pt-BR')}</b> passos</span><span><b>${S3}</b> ${S3 === 1 ? 'estrela' : 'estrelas'}</span>`;
   const est = i => p.f[i] ? 'feito' : !jorAberta(i, p) ? 'fech' : i === at && !faltaPecas(p) ? 'atual' : 'pulo';
   // o caminho sobe: o nível 1 fica embaixo, e o chefe espera no horizonte de cada paisagem
   $('#jtri').innerHTML = NIVEIS.map((N, u) => { const ini = u * NE, feitas = Array.from({ length: NE }, (_, k) => ini + k).filter(i => p.f[i] || i < (p.ini || 0)).length, ab = jorAberta(ini, p), et = Array.from({ length: NE }, (_, k) => { const E = etapa(ini + k), e = est(ini + k); return { n: E.t, e, id: ini + k, pc: pecaDe(E), rot: `Etapa ${k + 1}: ${E.t}${e === 'feito' ? ', concluída' : e === 'fech' ? ', fechada' : ''}` }; }); if (!u) et.unshift({ n: 'As peças e o tabuleiro', e: faltaPecas(p) ? 'atual' : p.li?.z ? 'feito' : 'pulo', id: 'z', rot: 'Primeira etapa: as peças e o tabuleiro' });
