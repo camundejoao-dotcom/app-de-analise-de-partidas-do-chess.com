@@ -11,7 +11,8 @@ Use o quadro para pensar em trocas. Trocar cavalo por bispo é igual: 3 por 3. T
 ! = | f3e5 | Aproveite: capture o peão que ficou sem defesa. | O lance do adversário dava um presente, e você só viu porque olhou a casa de onde o cavalo saiu.
 O mesmo vale para você. Antes de mexer uma peça, pergunte o que ela está segurando. Se ela protege alguma coisa, resolva isso primeiro ou escolha outra peça para mover. A maioria das peças perdidas por quem está começando se perde assim, e não por um golpe brilhante do adversário.
 #2.2
-> 6k1/5Q2/6K1/8/8/8/8/8 b|f7g8 g6f7|O mate mais comum de todos usa a dama encostada no rei, com outra peça protegendo. Aqui a dama está em f7, e o seu rei a protege. O rei preto não pode capturá-la, porque entraria em uma casa atacada.
+> 6k1/6Q1/6K1/8/8/8/8/8 b|g7g8 g6g7|O mate mais comum de todos usa a dama encostada no rei, com outra peça protegendo. Aqui a dama está em g7, e o seu rei a protege. O rei preto não pode capturá-la, porque entraria em uma casa atacada. Também não pode fugir: a dama ataca f8, h8, f7 e h7.
+> 6k1/5Q2/6K1/8/8/8/8/8 b|g8h8|Uma casa muda tudo. Com a dama em f7, ela ainda está protegida e dá xeque, mas não ataca h8. O rei preto foge para lá, e não é mate. Antes de comemorar, confira cada casa em volta do rei.
 > 7k/8/5K2/8/8/8/8/6Q1|g1g7 f6g7|Treine o mesmo desenho. O rei preto está no canto, e o seu rei vigia g7. Falta a dama encostar.
 ! = | g1g7 | Dê o mate com a dama encostada no rei preto. | O seu rei protege a dama, e a dama ataca g8 e h7. As três casas do canto estão fechadas.
 Para conferir se é mate, faça sempre três perguntas. O rei pode fugir? Alguém pode capturar a peça que dá o xeque? Alguém pode entrar no meio? Se as três respostas forem “não”, é mate. Se uma for “sim”, é só um xeque.

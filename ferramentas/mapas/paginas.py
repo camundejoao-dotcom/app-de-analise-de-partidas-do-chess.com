@@ -1,7 +1,7 @@
 from mapa import *
 import time
 from PIL import Image
-def geo(n):H=204+(n-1)*112;return H,[(195 if i==n-1 else 195+88*math.sin(i*math.pi/3+math.pi/6),H-100-i*112) for i in range(n)]
+def geo(n):return 436+(n-1)*112,[(195 if i==n-1 else 195+88*math.sin(i*math.pi/3+math.pi/6),256+i*112) for i in range(n)]
 ar=('areia',[(-43.75,-2.0),(-42.3,-2.0),(-42.5,-2.9),(-42.8,-3.25),(-43.2,-3.3),(-43.6,-3.05)])
 # nível: lon, lat, px por grau, figuras grandes de baixo para cima, plantas pequenas
 N=[('mata',-41.9,-18.3,330,['tucano2','sagui','f:frondosa:3','prego','harpia'],['coqueiro','frondosa','ipe']),
@@ -31,10 +31,10 @@ def pagina(u):
         m=(R/255.)[...,None]*.42;M.o=M.o*(1-m)+np.array([238,236,212])*m
     if k=='serra':f=np.clip(.42+.22*cv2.GaussianBlur(M.fi,(0,0),40),0,.6)[...,None]*M.br[...,None];M.o=M.o*(1-f)+np.array([240,240,234])*f
     for j,i in enumerate((1,4,7,10,13)):
-        x,y=Q[i];cx=92 if x>195 else 298;t=G[j].split(':');I=serra(190,130,int(t[1])) if t[0]=='serra' else planta(t[1],int(t[2])) if t[0]=='f' else bicho(t[0]);q=min(318/I.shape[1],330/I.shape[0])
+        x,y=Q[i];cx=92 if x>195 else 298;t=G[4-j].split(':');I=serra(190,130,int(t[1])) if t[0]=='serra' else planta(t[1],int(t[2])) if t[0]=='f' else bicho(t[0]);q=min(318/I.shape[1],330/I.shape[0])
         M.cola(I,cx*2,(y+12)*2,w=int(I.shape[1]*q))
     for j,i in enumerate((2.5,5.5,8.5,11.5)):
-        y=hp-100-i*112;I=planta(pq[j%len(pq)],11+j);M.cola(I,(36 if j%2 else 354)*2,(y+10)*2,h=min(124,int(64*I.shape[0]/I.shape[1]*2)))
+        y=256+i*112;I=planta(pq[j%len(pq)],11+j);M.cola(I,(36 if j%2 else 354)*2,(y+10)*2,h=min(124,int(64*I.shape[0]/I.shape[1]*2)))
     if k=='mantiqueira':   # noite
         M.o=M.o*np.array([.50,.56,.76]);
         for _ in range(150):x,y=int(r.integers(0,W)),int(r.integers(0,H));cv2.circle(M.o,(x,y),int(r.choice([1,1,2])),(246,236,200),-1,cv2.LINE_AA)
