@@ -32,7 +32,8 @@ class Board {
     this.draw();
   }
   mine(s) { if (this.o.pre && !this.o.onMove) return this.ch.get(s)?.color === this.o.pre; return this.lm.some(m => m.from === s); }
-  can(a, b) { if (this.o.pre && !this.o.onMove) { const p = this.ch.get(a); return !!p && p.color === this.o.pre && alcanca(p.type, p.color, a, b); } return this.lm.some(m => m.from === a && m.to === b); }
+  // No lance antecipado, peça própria nunca é destino: parecia que dava para comê-la.
+  can(a, b) { if (this.o.pre && !this.o.onMove) { const p = this.ch.get(a); return !!p && p.color === this.o.pre && this.ch.get(b)?.color !== this.o.pre && alcanca(p.type, p.color, a, b); } return this.lm.some(m => m.from === a && m.to === b); }
   proibido() { if (!this.o.onMove) return; let x = false; try { x = this.ch.inCheck(); } catch {} if (!x) return; som('ilegal'); const k = this.ch.board().flat().find(p => p && p.type === 'k' && p.color === this.ch.turn()); setTimeout(() => $(`[data-s=${k.square}]`, this.el)?.classList.add('pisca')); }
   tap(s, was) { if (this.o.onSquare) return this.o.onSquare(s); if (was && this.can(was, s)) return this.go(was, s); if (was && was !== s && !this.mine(s)) this.proibido(); this.sel = this.mine(s) && was !== s ? s : null; this.draw(); }
   // Cada movimento fica em this.vai até terminar. O tabuleiro é refeito a cada mudança (relógio, resposta, toque), e sem isso a peça pularia para o fim no meio do caminho.
@@ -75,6 +76,7 @@ class Board {
       x += `<${live ? 'button type="button"' : 'div'} class="${c.join(' ')}" data-s="${s}" ${live ? `aria-label="${this.o.blind ? 'casa' : name}"` : ''}>${p && !this.o.cego ? ic(p.color + p.type) : ''}${this.o.nocoord ? '' : (r === 7 ? `<b class="f">${F[f]}</b>` : '') + (f === 0 ? `<b class="r">${R[r]}</b>` : '')}${selos[s] ? selo(selos[s]) : ''}</${live ? 'button' : 'div'}>`; }
     this.el.innerHTML = x + '<svg class="setas" viewBox="0 0 8 8" aria-hidden="true">' + arrows.map(([u, col]) => this.seta(u, col, F, R)).join('') + Object.keys(this.nt.a).map(u => this.seta(u, '#ffaa00', F, R)).join('') + '</svg>'; this.anima(F, R); this.toca();
     if (this.arr?.mv) { const d = this.arr, i = $(`[data-s=${d.s}] i`, this.el); if (i && this.mine(d.s)) { d.el = i; this.segue(); } else { this.arr = null; this.el.classList.remove('leva'); } } else if (this.arr?.el) this.arr.el = $(`[data-s=${this.arr.s}] i`, this.el);
+    if (this.o.aoMarcar && !!this.pm !== this.marcou) { this.marcou = !!this.pm; this.o.aoMarcar(this.marcou); }
     if (act) $(`[data-s=${act}]`, this.el)?.focus();
   }
 }
